@@ -1,0 +1,41 @@
+# Runs on every pull request and on every change to main. The API tests use the same command, containers and
+# real Postgres as on a laptop; the AI models are faked, so no model, key or money is needed.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download the public sample documents
+        run: ./scripts/fetch_sample_data.sh
+      - name: Run every test
+        run: docker compose run --rm api pytest -ra -p no:cacheprovider
+
+  web:
+    name: Web app builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - name: Check types and build
+        run: npm run build

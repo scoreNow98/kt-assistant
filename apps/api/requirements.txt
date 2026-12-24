@@ -1,8 +1,8 @@
-fastapi
-uvicorn[standard]
-psycopg[binary]
-httpx
-python-multipart
-pypdf
-python-docx
-pytest
+fastapi==0.163.1
+uvicorn[standard]==0.54.0
+psycopg[binary]==3.3.9
+httpx==0.28.1
+python-multipart==0.0.33
+pypdf==7.1.0
+python-docx==1.2.0
+pytest==9.2.0
