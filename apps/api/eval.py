@@ -5,8 +5,9 @@
 eval_questions.json holds 100 questions. "expect" lists the pages that answer a question (any one is
 right), or is null for a question the documents cannot answer. Those 20 are left out of the search
 score and only used for the distance ranges at the end.
-Prints, for vector search alone and for the hybrid search the app uses, how often the right page came
-first, in the top 3 and in the top 8. eval_answers.py checks the answers themselves.
+Prints, for search by meaning alone, with keywords counting equally (as before stage 2) and as the app
+does it now, how often the right page came first, in the top 3 and in the top 8. eval_answers.py checks
+the answers themselves.
 """
 import json
 import sys
@@ -55,31 +56,32 @@ def workspace_ids(conn, email: str) -> dict:
 def main(email: str) -> None:
     rag.MAX_DISTANCE = None  # measure every match, also the ones a gate would drop
     questions = load_questions()
-    ranks = {"vector only": [], "hybrid": []}
+    weights = {"meaning only": 0, "equal keywords": 1, "app": rag.KEYWORD_WEIGHT}
+    ranks = {mode: [] for mode in weights}
     distances = {"answerable": [], "unanswerable": []}
     with admin_db() as conn:
         ids = workspace_ids(conn, email)
         for q in questions:
             found = {
-                mode: rag.search(conn, ids[q["workspace"]], q["question"], keyword=keyword)
-                for mode, keyword in (("vector only", False), ("hybrid", True))
+                mode: rag.search(conn, ids[q["workspace"]], q["question"], keyword_weight=weight)
+                for mode, weight in weights.items()
             }
-            if found["vector only"]:
-                best = min(s["distance"] for s in found["vector only"])
+            if found["meaning only"]:
+                best = min(s["distance"] for s in found["meaning only"])
                 distances["answerable" if q["expect"] else "unanswerable"].append(best)
             if not q["expect"]:
                 continue
             for mode in ranks:
                 ranks[mode].append(rank(found[mode], q["expect"]))
-            if ranks["hybrid"][-1] is None:
+            if ranks["app"][-1] is None:
                 print(f"MISS {q['id']} [{q['workspace']}] {q['question']}\n"
-                      f"     wanted {' or '.join(q['expect'])}, got {[s['document'] for s in found['hybrid']][:3]}")
-    print(f"\nRight page found, out of {len(ranks['hybrid'])} answerable questions:")
+                      f"     wanted {' or '.join(q['expect'])}, got {[s['document'] for s in found['app']][:3]}")
+    print(f"\nRight page found, out of {len(ranks['app'])} answerable questions:")
     for mode, values in ranks.items():
-        print(f"{mode:>12}: " + ", ".join(f"top {k}: {sum(r is not None and r <= k for r in values)}" for k in TOP))
+        print(f"{mode:>14}: " + ", ".join(f"top {k}: {sum(r is not None and r <= k for r in values)}" for k in TOP))
     for kind, values in distances.items():
         if values:
-            print(f"{kind:>12}: best distance {min(values):.3f} to {max(values):.3f} ({len(values)} questions)")
+            print(f"{kind:>14}: best distance {min(values):.3f} to {max(values):.3f} ({len(values)} questions)")
     suggestion = suggest_max_distance(distances["answerable"], distances["unanswerable"])
     if suggestion is not None:
         print(f"The ranges do not overlap: try MAX_DISTANCE={suggestion}")

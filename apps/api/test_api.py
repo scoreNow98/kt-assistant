@@ -173,15 +173,19 @@ def test_password_hash_roundtrip():
 
 
 def test_keyword_search_finds_exact_terms(world):
-    """Twelve look-alike pages and one that holds the exact setting name: hybrid search ranks that one first.
-    With keyword=False this fails (checked), so it really tests the keyword half."""
+    """Twelve look-alike pages and one that holds the exact setting name, which search by meaning ranks last.
+    The best keyword match still gets a place among the first KEYWORD_PLACE results."""
     admin, shop = world["admin"], world["shop"]
     for i in range(12):
         admin.post(f"/workspaces/{shop}/documents", files={"file": (f"filler-{i}.md", f"# Notes {i}\nWhat does this do and what does that do, page {i}.\n".encode())})
     admin.post(f"/workspaces/{shop}/documents", files={"file": ("settings.md", b"# Memory\nSet OLLAMA_KEEP_ALIVE to 10m to unload sooner.\n")})
     with admin_db() as conn:
-        hits = rag.search(conn, shop, "what does OLLAMA_KEEP_ALIVE do?", k=3)
-        assert hits[0]["document"] == "settings.md"
+        question = "what does OLLAMA_KEEP_ALIVE do?"
+        by_meaning = [h["document"] for h in rag.search(conn, shop, question, keyword_weight=0)]
+        hits = [h["document"] for h in rag.search(conn, shop, question)]
+        assert "settings.md" not in by_meaning  # so this really tests the keyword half
+        assert "settings.md" in hits[: rag.KEYWORD_PLACE] and len(hits) == len(set(hits)) == 8
+        assert hits[0] == by_meaning[0]  # and the best match by meaning stays first
         assert rag.search(conn, shop, "error: code !& | :* ' ) (", k=3) is not None  # odd input cannot break the query
 
 

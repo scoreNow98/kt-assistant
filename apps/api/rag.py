@@ -25,6 +25,10 @@ MAX_CONTEXT_CHARS = int(os.getenv("MAX_CONTEXT_CHARS", "10000"))
 HEADING = re.compile(r"(#{1,6})\s+(.+?)(?:\s*\{\s*#[^}]*\})?\s*$")  # drops a trailing {#anchor}
 FRONT_MATTER = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
 FRONT_MATTER_TITLE = re.compile(r"^title:[ \t]*(.+?)[ \t]*$", re.M)
+# How much a keyword match counts next to a match by meaning. Measured with eval.py: at 1 (equal) keywords pushed
+# the right page out of first place; anything from 0.05 to 0.3 was better.
+KEYWORD_WEIGHT = 0.1
+KEYWORD_PLACE = 4  # the best keyword match is never lower than this, so an error code or setting name is not lost
 MIN_SECTION_CHARS = 300  # shorter sections are merged into the next one, so tiny chunks do not fill the results
 # Optional relevance gate (cosine distance). Unset: every question gets the best passages. Tune with eval.py.
 MAX_DISTANCE = float(os.environ["MAX_DISTANCE"]) if os.getenv("MAX_DISTANCE") else None
@@ -211,9 +215,10 @@ def _keywords(question: str) -> str:
     return " | ".join(kept.split()[:50])
 
 
-def search(conn, workspace_id: int, question: str, k: int = 8, keyword: bool = True) -> list[dict]:
-    """The k best chunks: vector and keyword results merged by reciprocal rank fusion. Each has the cosine
-    distance of its vector match, or None when only the keywords found it.
+def search(conn, workspace_id: int, question: str, k: int = 8, keyword_weight: float = KEYWORD_WEIGHT) -> list[dict]:
+    """The k best chunks: vector and keyword results merged by weighted reciprocal rank fusion, with the best
+    keyword match at KEYWORD_PLACE or higher. Each has the cosine distance of its vector match, or None when
+    only the keywords found it. keyword_weight=0 searches by meaning alone.
 
     With MAX_DISTANCE set, vector matches farther than it are dropped first, and when none is left the
     result is empty (so the answer is "not found" without asking the model), even if keywords matched.
@@ -230,23 +235,25 @@ def search(conn, workspace_id: int, question: str, k: int = 8, keyword: bool = T
         ), kw AS (
           SELECT id, row_number() OVER (ORDER BY ts_rank_cd(tsv, q) DESC) AS r
           FROM chunks, to_tsquery('english', %(q)s) q
-          WHERE %(use_kw)s AND workspace_id = %(w)s AND embed_model = %(m)s AND tsv @@ q
+          WHERE %(kw_w)s > 0 AND workspace_id = %(w)s AND embed_model = %(m)s AND tsv @@ q
             AND (%(max_d)s::float8 IS NULL OR EXISTS (SELECT 1 FROM vec))
           ORDER BY ts_rank_cd(tsv, q) DESC LIMIT 30
         ), fused AS (
-          SELECT id, sum(1.0 / (60 + r)) AS score
-          FROM (SELECT id, r FROM vec UNION ALL SELECT id, r FROM kw) hits GROUP BY id
+          SELECT id, row_number() OVER (ORDER BY sum(weight / (60 + r)) DESC, id) AS place, bool_or(best_kw) AS best_kw
+          FROM (SELECT id, r, 1.0::float8 AS weight, false AS best_kw FROM vec
+                UNION ALL SELECT id, r, %(kw_w)s, r = 1 FROM kw) hits GROUP BY id
         )
         SELECT d.name, c.heading, c.page, c.text, v.distance FROM fused f
         JOIN chunks c ON c.id = f.id JOIN documents d ON d.id = c.document_id LEFT JOIN vec v ON v.id = f.id
-        ORDER BY f.score DESC, c.id LIMIT %(k)s
+        ORDER BY CASE WHEN f.best_kw THEN least(f.place, %(kw_place)s - 0.5) ELSE f.place END LIMIT %(k)s
         """,
         {
             "v": _vector(embed([question])[0]),
             "w": workspace_id,
             "m": EMBED_MODEL,
             "q": _keywords(question),
-            "use_kw": keyword,
+            "kw_w": float(keyword_weight),
+            "kw_place": KEYWORD_PLACE,
             "k": k,
             "max_d": MAX_DISTANCE,
         },
