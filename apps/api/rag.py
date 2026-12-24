@@ -13,14 +13,14 @@ import httpx
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://host.docker.internal:11434/v1")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "ollama")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "bge-m3")
-CHAT_MODEL = os.getenv("CHAT_MODEL", "gemma3:4b")
+CHAT_MODEL = os.getenv("CHAT_MODEL", "kt-gemma3")
 
 SUFFIXES = {".md", ".mdx", ".txt", ".pdf", ".docx"}
 NOT_FOUND = "I could not find this in the documents."
 CITED = re.compile(r"\[(?:Sources? )?(\d+(?:\s*,\s*\d+)*)\]")  # [1], [1, 3], [Source 1]
 MAX_CHUNKS_PER_DOCUMENT = 2000
 # What the model reads per question. Ollama's default context on most machines is about 4k tokens;
-# ~10k characters of sources plus the prompt fits in 8k (set OLLAMA_CONTEXT_LENGTH=8192, see README).
+# ~10k characters of sources plus the prompt fits in 8k (infra/Modelfile sets that).
 MAX_CONTEXT_CHARS = int(os.getenv("MAX_CONTEXT_CHARS", "10000"))
 HEADING = re.compile(r"(#{1,6})\s+(.+?)(?:\s*\{\s*#[^}]*\})?\s*$")  # drops a trailing {#anchor}
 FRONT_MATTER = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
@@ -280,9 +280,13 @@ def cited_order(answer: str) -> list[int]:
     return order
 
 
+def says_not_found(answer: str) -> bool:
+    return NOT_FOUND.lower().removeprefix("i ").rstrip(".") in answer.lower()  # small models add words around it
+
+
 def is_not_found(answer: str, sources: list[dict]) -> bool:
     """True when the answer says it found nothing, or cites none of the sources it was given."""
-    if NOT_FOUND.lower().removeprefix("i ").rstrip(".") in answer.lower():  # small models add words around it
+    if says_not_found(answer):
         return True
     shown = {s["n"] for s in sources}
     return not any(n in shown for n in cited_order(answer))

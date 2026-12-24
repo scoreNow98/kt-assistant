@@ -1,0 +1,4 @@
+# gemma3:4b with room for the sources sent with each question. Ollama's default window on most
+# machines is 4096 tokens, and it cuts longer prompts without an error.
+FROM gemma3:4b
+PARAMETER num_ctx 8192

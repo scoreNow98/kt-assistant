@@ -19,10 +19,10 @@ ollama pull bge-m3      # embeddings, multilingual
 ollama pull gemma3:4b   # answers
 ```
 
-   Then give Ollama room for the sources sent with each question (its default is about 4k tokens, which cuts them off), and quit and reopen the Ollama app:
+   Then make the version the app uses. Ollama's default window is about 4k tokens and it silently cuts longer prompts, so this one has 8k:
 
 ```bash
-launchctl setenv OLLAMA_CONTEXT_LENGTH 8192
+ollama create kt-gemma3 -f infra/Modelfile
 ```
 
 3. Download the sample documents. Two open-source projects stand in for two clients; no company data is used.
@@ -75,13 +75,26 @@ Invites are links the admin copies and sends; the app does not send email. An ad
 
 ```bash
 docker compose exec api pytest                           # includes the cross-company leak tests
-docker compose exec api python eval.py you@example.com   # do the 30 answerable test questions find the right document?
-docker compose exec api python eval_answers.py you@example.com   # are the answers themselves right?
+docker compose exec api python eval.py you@example.com   # does search find the right page? (seconds)
+docker compose exec api python eval_answers.py you@example.com --every 20   # quick look at five answers
+docker compose exec api python eval_answers.py you@example.com --save my-run   # all 100 answers (about 30 minutes on an M4)
 ```
 
-`eval_answers.py` asks all 38 test questions with the real model. For the 30 answerable ones it checks that the answer contains a key fact, cites the right document and uses only real source numbers. For the 8 the documents cannot answer, it checks that the answer says so. It takes several minutes with a local model.
+The test set is 100 questions about the public sample documents (`apps/api/eval_questions.json`): 80 the documents answer and 20 they do not. An answer to one of the 80 passes when it contains every expected fact, cites an expected page and cites only sources it was given. For the other 20 the only right answer is "not found", with nothing else claimed. A test checks that every expected fact really is in its page.
 
-`eval.py` now prints how close the best match was for each question and suggests a value for `MAX_DISTANCE`. This is an optional cut-off (set in `.env`) that makes the assistant answer "not found" without calling the model when nothing in the documents is close enough.
+Baseline, 24 December 2026, `gemma3:4b` and `bge-m3` on a Mac with an M4 (`apps/api/eval_results/stage1-baseline.json`):
+
+| Check | Score |
+| --- | --- |
+| Search: right page in the top 8 | 78 of 80 |
+| Search: right page first | 65 of 80 |
+| Answers: questions the documents answer | 68 of 80 |
+| Answers: "not found" when it should be | 6 of 20 |
+| **All answers** | **74 of 100** |
+
+`--save NAME` keeps every answer and mark in `apps/api/eval_results/`, so two versions can be compared question by question. After correcting the answer key, `--rescore NAME` marks the saved answers again without asking the model.
+
+`eval.py` also prints how close the best matches were and, when it can, suggests a value for `MAX_DISTANCE`. This is an optional cut-off (set in `.env`) that makes the assistant answer "not found" without calling the model when nothing in the documents is close enough.
 
 ## Change the models
 
@@ -91,7 +104,7 @@ The API talks to any OpenAI-compatible server. Create a `.env` file next to `doc
 LLM_BASE_URL=http://host.docker.internal:11434/v1
 LLM_API_KEY=ollama
 EMBED_MODEL=bge-m3
-CHAT_MODEL=gemma3:4b
+CHAT_MODEL=kt-gemma3
 ```
 
 Documents embedded with one embedding model are not searched with another, so reload the documents after changing `EMBED_MODEL`.
@@ -105,7 +118,7 @@ infra/        database setup and the production Caddy config
 scripts/      helper scripts
 ```
 
-`eval.py` prints two scores: vector search alone, and the hybrid search the app uses. The last 10 questions are harder on purpose: exact setting names and loosely worded questions.
+`eval.py` prints two scores: vector search alone, and the hybrid search the app uses.
 
 ## Plans and limits
 
@@ -133,6 +146,7 @@ Models: a hosted OpenAI-compatible API is the easy choice. To keep everything fr
 ```bash
 docker compose -f docker-compose.prod.yml exec ollama ollama pull bge-m3
 docker compose -f docker-compose.prod.yml exec ollama ollama pull gemma3:4b
+docker compose -f docker-compose.prod.yml exec -T ollama sh -c 'cat > /tmp/Modelfile && ollama create kt-gemma3 -f /tmp/Modelfile' < infra/Modelfile
 ```
 
 ## Alerts, logs and backups
@@ -147,7 +161,8 @@ docker compose -f docker-compose.prod.yml exec ollama ollama pull gemma3:4b
 From the review of phase 5 (security, correctness and accuracy), still open:
 
 - Answers are grounded by the prompt only. The model always receives the best passages, even for a question the documents do not cover, so a small model can write a confident wrong answer. `MAX_DISTANCE` is the cut-off for this; it is off until tuned with `eval.py`.
-- Answer quality can now be measured with `eval_answers.py`, but it has not been run with the real model yet, so the scores are unknown.
+- The model is weak at refusing: in the baseline it said "not found" for only 6 of the 20 questions the documents cannot answer. It also sometimes adds "I could not find this in the documents" after a good answer, which the app then shows as not found.
+- The answer check looks for key facts and citations. It does not judge whether the rest of an answer is relevant or well written.
 - An answer counts as "not found" when it says so or cites none of its sources; a confident wrong answer that cites a real source is still not caught.
 - At most 8 answers are written at once per API process (`MAX_CONCURRENT_ANSWERS`); beyond that people see "busy, try again".
 - Any company can sign up without verifying an email address, and signup reveals whether an email already has an account.

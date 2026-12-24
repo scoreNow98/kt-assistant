@@ -28,6 +28,7 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:?set LLM_API_KEY in .env}
       EMBED_MODEL: ${EMBED_MODEL:?set EMBED_MODEL in .env}
       CHAT_MODEL: ${CHAT_MODEL:?set CHAT_MODEL in .env}
+      MAX_DISTANCE: ${MAX_DISTANCE:-}
       WEB_ORIGIN: https://${DOMAIN}
       COOKIE_SECURE: "1"
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}

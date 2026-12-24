@@ -46,27 +46,73 @@ def test_eval_answers_scoring():
     from eval_answers import score
 
     sources = [{"n": 1, "document": "tutorial/cors.md"}, {"n": 2, "document": "tutorial/testing.md"}]
-    cors = {"workspace": "client-a", "question": "q", "expect": "tutorial/cors.md", "must_contain": ["CORSMiddleware"]}
-    assert score(cors, "Add corsmiddleware [1].", sources) == (True, "ok")
-    assert score(cors, "Add a middleware [1].", sources)[0] is False  # missing the word
-    assert score(cors, "Add CORSMiddleware [2].", sources)[0] is False  # wrong document
-    assert score(cors, "Add CORSMiddleware [1][5].", sources)[0] is False  # [5] was not a source
+    cors = {"expect": ["tutorial/cors.md"], "facts": ["CORSMiddleware", "origin|domain"]}
+    assert score(cors, "Add corsmiddleware for the Domain [1].", sources) == (True, "ok")  # any case, either word
+    assert score(cors, "Add CORSMiddleware [1].", sources)[0] is False  # every fact is needed
+    assert score(cors, "Add CORSMiddleware, origin [2].", sources)[0] is False  # wrong document
+    assert score(cors, "Add CORSMiddleware, origin [1][5].", sources)[0] is False  # [5] was not a source
     assert score(cors, rag.NOT_FOUND, sources)[0] is False
-    several = {"workspace": "client-a", "question": "q", "expect": ["a.md", "tutorial/testing.md"]}  # no must_contain
+    several = {"expect": ["a.md", "tutorial/testing.md"], "facts": ["TestClient"]}
     assert score(several, "Use TestClient [2].", sources) == (True, "ok")
-    unanswerable = {"workspace": "client-a", "question": "q", "expect": None}
+    unanswerable = {"expect": None}
     assert score(unanswerable, rag.NOT_FOUND, sources)[0] is True
-    assert score(unanswerable, "Probably 42.", sources)[0] is True  # no citation counts as not found
     assert score(unanswerable, "It is 42 [1].", sources)[0] is False
+    assert score(unanswerable, "Probably 42.", sources)[0] is False  # a guess, even without a source
+    assert score(unanswerable, f"It is 42 [1]. {rag.NOT_FOUND}", sources)[0] is False  # a guess, then a refusal
+    code = "Add CORSMiddleware for the origin [1].\n```python\nprint(r.choices[0])\n```\nor `r.choices[0]`"
+    assert score(cors, code, sources) == (True, "ok")  # [0] in code is not a citation
+    # The app shows both of these as "not found", so they fail, for different reasons.
+    assert score(cors, "Add CORSMiddleware for the origin.", sources) == (False, "cites no source")
+    assert score(cors, f"Add CORSMiddleware, origin [1]. {rag.NOT_FOUND}", sources) == (False, "says not found")
+
+
+def test_eval_rank_needs_the_exact_page():
+    from eval import rank
+
+    found = [{"document": "cloud/faq.mdx"}, {"document": "gpu.mdx"}, {"document": "faq.mdx"}]
+    assert rank(found, ["faq.mdx"]) == 3  # cloud/faq.mdx is another page
+    assert rank(found, ["faq.mdx", "gpu.mdx"]) == 2
+    assert rank(found, ["cli.mdx"]) is None
+
+
+def test_eval_questions_are_100_and_well_formed():
+    from collections import Counter
+
+    from eval import load_questions
+
+    questions = load_questions()
+    assert len(questions) == 100 and len({q["id"] for q in questions}) == 100
+    assert len({q["question"].lower() for q in questions}) == 100
+    assert Counter(q["expect"] is None for q in questions) == {False: 80, True: 20}
+    for q in questions:
+        assert q["workspace"] in ("client-a", "client-b")
+        assert q["expect"] is None or (q["expect"] and q["facts"]), q["id"]
+
+
+def test_eval_facts_are_in_the_expected_pages():
+    """Guards the answer key itself: a fact the page does not contain could never be answered from it."""
+    from pathlib import Path
+
+    import pytest
+
+    from eval import has_fact, load_questions
+
+    here = Path(__file__).resolve()
+    root = next((p / "sample-data" for p in here.parents if (p / "sample-data" / "client-a").exists()), None)
+    if root is None:
+        pytest.skip("sample data not downloaded")
+    for q in load_questions():
+        for page in q["expect"] or []:
+            text = (root / q["workspace"] / page).read_text()
+            assert all(has_fact(text, fact) for fact in q["facts"]), (q["id"], page)
 
 
 def test_eval_suggests_max_distance_only_without_overlap():
-    from eval import expected, suggest_max_distance
+    from eval import suggest_max_distance
 
     assert suggest_max_distance([0.2, 0.3], [0.5, 0.6]) == 0.4
     assert suggest_max_distance([0.2, 0.55], [0.5, 0.6]) is None
     assert suggest_max_distance([0.2], []) is None
-    assert expected({"expect": None}) == [] and expected({}) == [] and expected({"expect": "a.md"}) == ["a.md"]
 
 
 def test_chunk_caps_long_text():

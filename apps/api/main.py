@@ -708,7 +708,7 @@ def gaps(workspace_id: int, user: User):
         open_workspace(conn, workspace_id)
     with admin_db() as conn:  # reads every member's questions; access was checked just above
         rows = conn.execute(
-            "SELECT min(searched_for), count(*) FILTER (WHERE not_found OR feedback = -1), max(created_at), "
+            "SELECT min(searched_for COLLATE \"C\"), count(*) FILTER (WHERE not_found OR feedback = -1), max(created_at), "
             "bool_or(not_found), coalesce(bool_or(feedback = -1), false) "
             "FROM messages WHERE workspace_id = %(w)s AND NOT dismissed AND NOT removed "
             "AND workspace_id IN (SELECT id FROM workspaces WHERE org_id = %(org)s) "
