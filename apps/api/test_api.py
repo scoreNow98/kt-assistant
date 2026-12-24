@@ -10,6 +10,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+import admin
 import auth
 import main
 import rag
@@ -1004,3 +1005,29 @@ def test_admins_see_speed_and_cost_for_the_company_and_each_workspace(world):
     assert world["member"].get("/usage/questions").status_code == 403
     [nothing] = rival.get("/usage/questions").json()
     assert nothing["questions"] == 0 and nothing["typical_ms"] is None
+
+
+def test_with_sign_up_closed_only_an_invite_gets_in(world, monkeypatch):
+    monkeypatch.setattr(main, "OPEN_SIGNUP", False)
+    c, tag = world["anonymous"], world["tag"]
+    assert c.get("/auth/signup").json() == {"open": False}
+    stranger = {"email": f"stranger-{tag}@rival.test", "password": "correct horse", "org_name": f"Stranger {tag}"}
+    assert c.post("/auth/signup", json=stranger).status_code == 403
+    with admin_db() as conn:
+        assert not conn.execute("SELECT 1 FROM organisations WHERE name = %s", (f"Stranger {tag}",)).fetchone()
+    token = world["admin"].post("/invites", json={}).json()["token"]
+    guest = {"email": f"guest-{tag}@acme.test", "password": "correct horse", "invite": token}
+    assert c.post("/auth/signup", json=guest).status_code == 200
+
+
+def test_the_operator_can_add_a_company_while_sign_up_is_closed(world, monkeypatch):
+    monkeypatch.setattr(main, "OPEN_SIGNUP", False)
+    c, tag = world["anonymous"], world["tag"]
+    with admin_db() as conn:  # an empty company of this name, removed by the fixture if the test fails half way
+        conn.execute("DELETE FROM organisations WHERE name = %s", (f"Rival {tag}",))
+    link = admin.add_company(f"Rival {tag}")
+    token = link.split("/?invite=")[1]
+    boss = {"email": f"owner-{tag}@rival.test", "password": "correct horse", "invite": token}
+    assert c.post("/auth/signup", json=boss).status_code == 200
+    me = c.get("/me").json()
+    assert (me["org"], me["role"]) == (f"Rival {tag}", "admin")

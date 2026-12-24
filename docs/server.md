@@ -1,12 +1,40 @@
-# Running it on a server
+# Running the production version
 
-Any Linux server with Docker works, for example a small VM. Point a domain's DNS A record at it, then on the server:
+## On your own computer, free
+
+With Docker Desktop and Ollama open, and the two models from the [README](../README.md) downloaded:
+
+```bash
+./scripts/deploy-local.sh
+```
+
+It builds the same containers a server would run and starts them at http://localhost:8080, which only this computer can open. It has its own database and passwords (`.env.local`), apart from the development one. It starts again by itself whenever Docker Desktop opens.
+
+Create the first company. This prints a one-time link; open it to make your admin account:
+
+```bash
+docker compose -p kt-local exec api python admin.py add-company "Demo Company"
+```
+
+Load the sample documents with the email you used (about 5 minutes):
+
+```bash
+for c in client-a client-b; do docker compose --env-file .env.local -f docker-compose.prod.yml -f docker-compose.local.yml run --rm -v ./sample-data:/sample-data:ro api python ingest.py you@example.com $c /sample-data/$c; done
+```
+
+Stop it with `docker compose -p kt-local stop`.
+
+## On a server
+
+Any Linux server with Docker works, for example a small VM. For AWS there is an untested plan in [aws.md](aws.md). Point a domain's DNS A record at it, then on the server:
 
 ```bash
 git clone https://github.com/scoreNow98/kt-assistant.git && cd kt-assistant
 cp .env.example .env   # fill in DOMAIN, the two passwords and the model API
 docker compose -f docker-compose.prod.yml up -d --build
 ```
+
+Sign-up is closed on a server. `docker compose -f docker-compose.prod.yml exec api python admin.py add-company "Name"` prints a one-time link that creates a company's first admin; set `OPEN_SIGNUP=1` to let anyone create a company.
 
 Caddy gets an HTTPS certificate for the domain by itself. The web app and the API share the domain; the API is under `/api`.
 

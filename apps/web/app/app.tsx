@@ -154,8 +154,10 @@ function SignIn({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false); // may anyone create a company account here?
 
   useEffect(() => {
+    api<{ open: boolean }>("/auth/signup").then((r) => setOpen(r.open), () => {});
     const token = new URLSearchParams(window.location.search).get("invite");
     if (token) {
       setInvite(token);
@@ -226,7 +228,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
         <button className="primary" disabled={busy}>
           {joining ? "Join team" : mode === "signup" ? "Create account" : "Sign in"}
         </button>
-        {!invite && (
+        {!invite && open && (
           <button
             type="button"
             className="link"

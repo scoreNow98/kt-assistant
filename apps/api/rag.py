@@ -127,13 +127,16 @@ def _headers() -> dict:
     return {"Authorization": f"Bearer {LLM_API_KEY}"}
 
 
-def _post(path: str, body: dict) -> dict:
-    r = httpx.post(f"{LLM_BASE_URL}{path}", json=body, headers=_headers(), timeout=300)
+def _post(path: str, body: dict, base_url: str | None = None) -> dict:
+    r = httpx.post(f"{base_url or LLM_BASE_URL}{path}", json=body, headers=_headers(), timeout=300)
     r.raise_for_status()
     return r.json()
 
 
 def embed(texts: list[str]) -> list[list[float]]:
+    if EMBED_MODEL.startswith("amazon.titan-embed"):  # Amazon Bedrock: not in the OpenAI format, one text per call
+        bedrock = LLM_BASE_URL.removesuffix("/openai/v1")
+        return [_post(f"/model/{EMBED_MODEL}/invoke", {"inputText": t}, bedrock)["embedding"] for t in texts]
     vectors = []
     for i in range(0, len(texts), 32):
         data = _post("/embeddings", {"model": EMBED_MODEL, "input": texts[i : i + 32]})["data"]

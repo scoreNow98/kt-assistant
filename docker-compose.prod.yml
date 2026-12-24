@@ -33,6 +33,7 @@ services:
       PRICE_OUTPUT_PER_MILLION: ${PRICE_OUTPUT_PER_MILLION:-}
       WEB_ORIGIN: https://${DOMAIN}
       COOKIE_SECURE: "1"
+      OPEN_SIGNUP: ${OPEN_SIGNUP:-0}
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
     depends_on:
       db:

@@ -29,16 +29,16 @@ FastAPI and Postgres 17 (pgvector) behind a Next.js web app. The models run loca
 
 ## How good is it?
 
-Measured on a test set of 100 questions about public documents, with a small local model (`gemma3:4b`) on a Mac with an M4:
+Measured on a fresh install with a test set of 100 questions about public documents, using a small local model (`gemma3:4b`) on a Mac with an M4:
 
 | | |
 | --- | --- |
-| Right page found first | 73 of 80 questions |
-| Correct answers, when the documents have one | 65 of 80 |
-| Correctly says "not found", when they do not | 8 of 20 |
-| Typical time to the first word / the full answer | 8.6 s / 16.6 s (12 of the questions) |
+| Right page found first | 72 of 80 questions |
+| Correct answers, when the documents have one | 62 of 80 |
+| Correctly says "not found", when they do not | 3 of 20 |
+| Typical time for a full answer | 18 s, with the first words after about 9 s |
 
-The weak spot is the small model, not the search: in 12 of the 15 wrong answers it had been given the right page. How this is measured, and what was tried: [docs/evaluation.md](docs/evaluation.md).
+The weak spot is the small model, not the search. In 17 of the 18 answers it got wrong it had been given the right page, and when the documents have no answer it usually writes something anyway. How this is measured, and what was tried: [docs/evaluation.md](docs/evaluation.md).
 
 ## Decisions worth knowing
 
@@ -77,15 +77,16 @@ They run against a real Postgres with the AI models faked, and include attempts 
 ## More
 
 - [Using it](docs/using.md): the tabs, who sees what, fixing mistakes, changing the models
-- [Running it on a server](docs/server.md): deploy, alerts, logs, backups, speed and cost
+- [Running the production version](docs/server.md): free on your own computer or on a server, plus alerts, logs, backups, speed and cost
+- [AWS plan](docs/aws.md): one small server and Amazon Bedrock. Not deployed.
 - [How good are the answers?](docs/evaluation.md): the test set, scores and experiments
 - [Known limits](docs/limits.md) and what comes next
 
 ```
 apps/api/     FastAPI backend: main.py routes, rag.py search and answers, schema.sql tables and access rules
 apps/web/     Next.js frontend
-infra/        database setup, the model file and the production Caddy config
-scripts/      sample data, backup and restore
+infra/        database setup, the model file, the production Caddy config and the AWS scripts
+scripts/      sample data, local deploy, backup and restore
 ```
 
 ## Licence

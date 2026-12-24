@@ -222,3 +222,25 @@ def test_fit_keeps_best_sources_within_budget(monkeypatch):
 
 def test_cited_order_follows_the_text():
     assert rag.cited_order("First [3]. Then [1, 3]. Also [Source 2].") == [3, 1, 2]
+
+
+def test_titan_embeddings_use_bedrocks_own_address_one_text_at_a_time(monkeypatch):
+    calls = []
+
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"embedding": [float(len(calls)), 0.0], "inputTextTokenCount": 3}
+
+    def fake_post(url, json, headers, timeout):
+        calls.append((url, json))
+        return Reply()
+
+    monkeypatch.setattr(rag.httpx, "post", fake_post)
+    monkeypatch.setattr(rag, "LLM_BASE_URL", "https://bedrock-runtime.ap-south-1.amazonaws.com/openai/v1")
+    monkeypatch.setattr(rag, "EMBED_MODEL", "amazon.titan-embed-text-v2:0")
+    assert rag.embed(["first", "second"]) == [[1.0, 0.0], [2.0, 0.0]]
+    url = "https://bedrock-runtime.ap-south-1.amazonaws.com/model/amazon.titan-embed-text-v2:0/invoke"
+    assert calls == [(url, {"inputText": "first"}), (url, {"inputText": "second"})]

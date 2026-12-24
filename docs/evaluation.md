@@ -14,6 +14,25 @@ docker compose exec api python eval_answers.py you@example.com --save my-run   #
 
 The test set is 100 questions about the public sample documents (`apps/api/eval_questions.json`): 80 the documents answer and 20 they do not. An answer to one of the 80 passes when it contains every expected fact, cites an expected page and cites only sources it was given. For the other 20 the only right answer is "not found", with nothing else claimed. A test checks that every expected fact really is in its page.
 
+## Score on a fresh install
+
+24 December 2026, the production version with `gemma3:4b` and `bge-m3` on a Mac with an M4 (`apps/api/eval_results/stage5-fresh-install.json`):
+
+| Check | Score |
+| --- | --- |
+| Search: right page in the top 8 | 79 of 80 |
+| Search: right page first | 72 of 80 |
+| Answers: questions the documents answer | 62 of 80 |
+| Answers: "not found" when it should be | 3 of 20 |
+| **All answers** | **65 of 100** |
+| Time for a full answer | 18 s typical; the slowest 1 in 20 take 36 s or more |
+
+In 17 of the 18 answerable questions it got wrong, the model had been given the right page. When the documents have no answer it usually writes about something related; in 6 of those 17 failures it does add "I could not find this in the documents", but only at the end.
+
+This is lower than the experiments below, which gave 74 and 73. They used documents loaded on 15 November, the day before the app started joining very short sections to the next one. Between the last experiment and this run, 11 questions went from wrong to right and 19 from right to wrong. If both versions were equally good, a gap that big would still turn up about 1 time in 5, so the new splitting is a likely cause but not a proven one.
+
+Compare the experiments below with each other, not with this table. Their main result holds on a fresh install too: the right page comes first for 72 questions with the current keyword weight, 67 when keywords count as much as meaning, and 70 without keywords.
+
 ## Baseline
 
 24 December 2026, `gemma3:4b` and `bge-m3` on a Mac with an M4 (`apps/api/eval_results/stage1-baseline.json`):

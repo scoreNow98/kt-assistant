@@ -1,0 +1,2013 @@
+{
+ "chat_model": "kt-gemma3",
+ "embed_model": "bge-m3",
+ "every": 1,
+ "summary": {
+  "all": {
+   "passed": 65,
+   "total": 100
+  },
+  "answerable": {
+   "passed": 62,
+   "total": 80
+  },
+  "plain": {
+   "passed": 38,
+   "total": 48
+  },
+  "exact": {
+   "passed": 7,
+   "total": 9
+  },
+  "loose": {
+   "passed": 17,
+   "total": 23
+  },
+  "unanswerable": {
+   "passed": 3,
+   "total": 20
+  },
+  "private": {
+   "passed": 1,
+   "total": 8
+  },
+  "near-miss": {
+   "passed": 2,
+   "total": 12
+  }
+ },
+ "results": [
+  {
+   "id": "q001",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I allow requests from a frontend on a different origin?",
+   "seconds": 16.4,
+   "answer": "Here's an answer to the question, drawing on the provided sources:\n\nTo allow requests from a frontend running at `http://localhost:8080` on a different origin, you need to configure the `CORSMiddleware` in your FastAPI application [3, 4]. Specifically, you must add `http://localhost:8080` to the list of allowed origins [3]. You can also use the `allow_origin_regex` option to allow any origin that matches `https://.*\\.example\\.org` [3]. The `CORSMiddleware` defaults are restrictive, so you need to explicitly enable particular origins, methods, or headers [3].  You can use the `allow_methods` option to allow all standard methods, or specify specific ones like `['GET']` [3]. You can also use the `allow_headers` option to allow all headers or specify specific ones [3].  The `allow_credentials` option should be set to `True` if you need to support cookies [3].\n\nTo serve static frontend apps, use `app.frontend()` [6]. This is useful for frontend tools that generate static files.  If you are using client-side routing, you should use `fallback=\"index.html\"` [7] to ensure that the backend serves the `index.html` file, allowing the frontend framework to handle the routing.\n\nIf your application is behind a proxy with a stripped path prefix, you can configure the server with `fastapi run --root-path` [8].",
+   "sources": [
+    "tutorial/cors.md",
+    "tutorial/cors.md",
+    "tutorial/cors.md",
+    "tutorial/frontend.md",
+    "reference/request.md",
+    "tutorial/frontend.md",
+    "tutorial/frontend.md",
+    "advanced/behind-a-proxy.md"
+   ]
+  },
+  {
+   "id": "q002",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I run a task after returning the response?",
+   "seconds": 14.5,
+   "answer": "You can declare a parameter in a *path operation function* or dependency function with the type `BackgroundTasks`, and then you can use it to schedule the execution of background tasks after the response is sent [5, 6]. You can import it directly from `fastapi`: `from fastapi import BackgroundTasks` [5]. First, import `BackgroundTasks` and define a parameter in your *path operation function* with a type declaration of `BackgroundTasks` [6]. **FastAPI** will create the object of type `BackgroundTasks` for you and pass it as that parameter [6]. Create a function to be run as the background task [6]. It is just a standard function that can receive parameters [6]. It can be an `async def` or normal `def` function, **FastAPI** will know how to handle it correctly [6]. In this case, the task function will write to a file (simulating sending an email) [6]. And as the write operation doesn't use `async` and `await`, we define the function with normal `def` [6]. [1, 2]",
+   "sources": [
+    "tutorial/background-tasks.md",
+    "tutorial/background-tasks.md",
+    "tutorial/dependencies/dependencies-with-yield.md",
+    "release-notes.md",
+    "reference/background.md",
+    "tutorial/background-tasks.md",
+    "advanced/response-headers.md",
+    "advanced/custom-response.md"
+   ]
+  },
+  {
+   "id": "q003",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I accept an uploaded file in an endpoint?",
+   "seconds": 30.4,
+   "answer": "You can define *path operation function* parameters to be of the type `UploadFile` to receive files from the request [7]. You can import it directly from `fastapi`:\n\n```python\nfrom fastapi import UploadFile\n```\n\nTo receive uploaded files, first install [`python-multipart`](https://github.com/Kludex/python-multipart) [1, 5]. Add it to your project:\n\n```console\n$ uv add python-multipart\n```\n\nThis is because uploaded files are sent as \"form data\" [1]. You can define files to be uploaded by the client using `File` [1]. They would be associated to the same \"form field\" sent using \"form data\" [2]. To use that, declare a list of `bytes` or `UploadFile`: [2] You will receive, as declared, a `list` of `bytes` or `UploadFile`s [2]. `UploadFile` has the following attributes: [4]\n\n* `filename`: A `str` with the original file name that was uploaded (e.g. `myimage.jpg`).\n* `content_type`: A `str` with the content type (MIME type / media type) (e.g. `image/jpeg`).\n* `file`: A [`SpooledTemporaryFile`](https://docs.python.org/3/library/tempfile.html#tempfile.SpooledTemporaryFile) (a [file-like](https://docs.python.org/3/glossary.html#term-file-like-object) object). This is the actual Python file object that you can pass directly to other functions or libraries that expect a \"file-like\" object [4].\n\nYou can define a file parameter with a type of `UploadFile`: [7, 8]. Using `UploadFile` has several advantages over `bytes`: [8] You don't have to use `File()` in the default value of the parameter [8]. It uses a \"spooled\" file: [8] A file stored in memory up to a maximum size limit, and after passing this limit it will be stored on disk [8]. This means that it will work well for large files like images, videos, large binaries, etc. without consuming all the memory [8]. You can get metadata from the uploaded file [8]. It has a [file-like](https://docs.python.org/3/glossary.html#term-file-like-object) `async` interface [8]. It exposes an actual Python [`SpooledTemporaryFile`](https://docs.python.org/3/library/tempfile.html#tempfile.SpooledTemporaryFile) object that you can pass directly to other libraries that expect a file-like object [8]. To declare File bodies, you need to use `File`, because otherwise the parameters would be interpreted as query parameters or body (JSON) parameters [6]. If you declare the type of your *path operation function* parameter as `bytes`, **FastAPI** will read the file for you and you will receive the contents as `bytes`. [6] Keep in mind that this means that the whole contents will be stored in memory. This will work well for small files. [6] But there are several cases in which you might benefit from using `UploadFile`. [6] Request Forms and Files\nYou can define files and form fields at the same time using `File` and `Form` [5]. To receive uploaded files and/or form data, first install [`python-multipart`](https://github.com/Kludex/python-multipart) [1, 5]. Add it to your project:\n\n```console\n$ uv add python-multipart\n```\n\n[5] This is because uploaded files are sent as \"form data\" [1].",
+   "sources": [
+    "tutorial/request-files.md",
+    "tutorial/request-files.md",
+    "advanced/custom-response.md",
+    "tutorial/request-files.md",
+    "tutorial/request-forms-and-files.md",
+    "tutorial/request-files.md",
+    "reference/uploadfile.md",
+    "tutorial/request-files.md"
+   ]
+  },
+  {
+   "id": "q004",
+   "kind": "plain",
+   "answerable": true,
+   "passed": false,
+   "reason": "cites no source",
+   "question": "How do I write tests for my API endpoints?",
+   "seconds": 24.2,
+   "answer": "You have already seen how to test your FastAPI applications using the provided TestClient. Up to now, you have only seen how to write synchronous tests, without using async functions. Being able to use asynchronous functions in your tests could be useful, for example, when you're querying your database asynchronously. Imagine you want to test sending requests to your FastAPI application and then verify that your backend successfully wrote the correct data in the database, while using an async database library.\n\nIf we want to call asynchronous functions in our tests, our test functions have to be asynchronous. pytest.mark.anyio provides a neat plugin for this, that allows us to specify that some test functions are to be called asynchronously. Even if your FastAPI application uses normal def functions instead of async def, it is still an async application underneath. The TestClient does some magic inside to call the asynchronous FastAPI application in your normal def test functions, using standard pytest. But that magic doesn't work anymore when we're using it inside asynchronous functions. By running our tests asynchronously, we can no longer use the TestClient inside our test functions. The TestClient is based on HTTPX, and luckily, we can use it directly to test the API.\n\nTo use TestClient, first install httpx. Add it to your project: `$ uv add httpx`. Import TestClient. Create a TestClient by passing your FastAPI application to it. Create functions with a name that starts with test_ (this is a standard pytest convention). Use the TestClient object the same way as you do with httpx. Write simple assert statements with the standard Python expressions that you need to check (again, standard pytest).\n\nThe testing functions are normal def, not async def. And the calls to the client are also normal calls, not using await. This allows you to use pytest directly without complications.\n\nSimplify tests for websockets, request_form_models, separate_openapi_schemas, security, schema_extra_example, request_model, request_forms_and_files, request_forms, path_query_params, path_operation_configurations, header_params, extra_models, extra_data_types, cookie_params, dependencies, body_updates, body_nested_models, body_multiple_params, body_fields, body, bigger_applications.\n\nThese tests simplify the testing process for various FastAPI features.\n\n",
+   "sources": [
+    "advanced/async-tests.md",
+    "advanced/async-tests.md",
+    "tutorial/testing.md",
+    "release-notes.md",
+    "tutorial/first-steps.md",
+    "advanced/openapi-callbacks.md",
+    "tutorial/testing.md",
+    "tutorial/testing.md"
+   ]
+  },
+  {
+   "id": "q005",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I read a value from a request header?",
+   "seconds": 18.6,
+   "answer": "You can declare headers using the `Header` parameter, which imports from `fastapi`. [1, 5] To declare headers, you need to use `Header`, because otherwise the parameters would be interpreted as query parameters. [1, 2] `Header` is a \"sister\" class of `Path`, `Query` and `Cookie`. It also inherits from the same common `Param` class. [1] `Header` has a little extra functionality on top of what `Path`, `Query` and `Cookie` provide. [6] Most of the standard headers are separated by a \"hyphen\" character, also known as the \"minus symbol\" (`-`). [6] You can use `user_agent` as you normally would in Python code, instead of needing to capitalize the first letters as `User_Agent` or something similar. [6] FastAPI will know to pass the `Request` in that parameter. [2] By declaring a *path operation function* parameter with the type being the `Request` **FastAPI** will know to pass the `Request` in that parameter. [2] To send data, you should use one of: `POST` (the most common), `PUT`, `DELETE` or `PATCH`. [7] If you run this example and open your browser at [http://127.0.0.1:8000/items/3](http://127.0.0.1:8000/items/3), you will see a response of: `{\"item_id\":3}`. [8] With that type declaration, **FastAPI** gives you automatic request \"parsing\". [8] These are the special functions that you can put in *path operation function* parameters or dependency functions with `Annotated` to get data from the request. [5]",
+   "sources": [
+    "tutorial/header-params.md",
+    "advanced/using-request-directly.md",
+    "advanced/using-request-directly.md",
+    "tutorial/dependencies/sub-dependencies.md",
+    "reference/parameters.md",
+    "tutorial/header-params.md",
+    "tutorial/body.md",
+    "tutorial/path-params.md"
+   ]
+  },
+  {
+   "id": "q006",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I return a 404 error to the client?",
+   "seconds": 11.4,
+   "answer": "[1, 3] If the client requests an item by an ID that doesn’t exist, raise an exception with a status code of `404`. The resulting response will include a JSON response with a “detail” field indicating the item was not found.\n\n[5] To return HTTP responses with errors to the client you use `HTTPException`.  Raising an `HTTPException` will terminate the request and send the HTTP error response to the client.",
+   "sources": [
+    "tutorial/handling-errors.md",
+    "how-to/authentication-error-status-code.md",
+    "tutorial/handling-errors.md",
+    "tutorial/dependencies/dependencies-with-yield.md",
+    "tutorial/handling-errors.md",
+    "tutorial/handling-errors.md",
+    "tutorial/frontend.md",
+    "tutorial/handling-errors.md"
+   ]
+  },
+  {
+   "id": "q007",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I split the application into several files with routers?",
+   "seconds": 23.2,
+   "answer": "Here's a breakdown of how to split your application into multiple files with routers, based on the provided documentation:\n\n1.  **Package Structure:** You should start with a main package, in this case, `app`. This package contains your main application file (`app/main.py`) and subpackages like `routers` and `internal`. [4]\n\n2.  **Subpackages and Modules:** Within the `routers` subpackage, you'll have modules like `items.py` and `users.py`. Each of these files will contain a submodule, which is an `APIRouter`. [6]\n\n3.  **Importing Routers:** Inside your main application file (`app/main.py`), you can import the routers using relative imports. For example: `from .routers import items, users`. [7] This means that starting from the same package (the `app` directory), it will look for the `routers` subpackage and then import the `items` and `users` submodules.\n\n4.  **Using APIRouters:** Each `items.py` and `users.py` file will contain an `APIRouter` object. [6] You can then use these `APIRouters` to define your API endpoints.\n\n5.  **Including Routers:** You can include the `APIRouter`s in your main `FastAPI` application using `app.include_router()`. [2, 8] This allows you to add all the routes from the submodules to your main application.\n\n6.  **Multiple Routers:** You can include the same router multiple times with different prefixes using `router.include_router(other_router)`. [5]\n\n7.  **Avoiding Name Collisions:** When importing, import the submodules directly (e.g., `from .routers.items import router`) instead of importing just the `router` variable from the submodule. [3] This prevents potential name collisions if you have a `router` variable in multiple places.\n\n8.  **Performance:** Including routers doesn't affect performance. [2] FastAPI is designed to be lightweight and efficient.",
+   "sources": [
+    "tutorial/bigger-applications.md",
+    "tutorial/bigger-applications.md",
+    "tutorial/bigger-applications.md",
+    "tutorial/bigger-applications.md",
+    "tutorial/bigger-applications.md",
+    "tutorial/bigger-applications.md",
+    "tutorial/bigger-applications.md",
+    "tutorial/bigger-applications.md"
+   ]
+  },
+  {
+   "id": "q008",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I protect endpoints with JWT tokens?",
+   "seconds": 16.7,
+   "answer": "JWT means \"JSON Web Tokens\". [1]\n\nIt is not encrypted, so, anyone could recover the information from the contents. [1]\n\nBut it's signed. So, when you receive a token that you issued, you can verify that it was you who issued it. [1]\n\nTo generate a secure random secret key use the command: `$ openssl rand -hex 32`. [3]\n\nIf you are planning to use digital signature algorithms like RSA or ECDSA, you should install the cryptography library dependency `pyjwt[crypto]`. [4]\n\nUpdate the `/token` *path operation* to decode the received token, verify it, and return the current user. [6]\n\nThe JWT specification says that there's a key `sub`, with the subject of the token. [6]\n\nNotice that nowhere in the code is the plaintext password \"`secret`\", we only have the hashed version. [7]\n\nOAuth2 has the notion of \"scopes\". [8]",
+   "sources": [
+    "tutorial/security/oauth2-jwt.md",
+    "tutorial/security/oauth2-jwt.md",
+    "tutorial/security/oauth2-jwt.md",
+    "tutorial/security/oauth2-jwt.md",
+    "tutorial/security/oauth2-jwt.md",
+    "tutorial/security/oauth2-jwt.md",
+    "tutorial/security/oauth2-jwt.md",
+    "tutorial/security/oauth2-jwt.md"
+   ]
+  },
+  {
+   "id": "q009",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I serve static files such as images?",
+   "seconds": 12.0,
+   "answer": "You can use the `StaticFiles` class to serve static files, like JavaScript, CSS, images, etc. [1, 6] You can serve static files automatically from a directory using `StaticFiles`. [6] If you need to host a frontend, use `app.frontend()` instead, read about it in [Frontend](frontend.md). [6] To serve the static files, import `StaticFiles`, \"mount\" a `StaticFiles()` instance in a specific path, and then you can access them at the URL `/static/<filename>`. [7] You can also use `url_for()` inside of the template, and use it, for example, with the `StaticFiles` you mounted with the `name=\"static\"`. [8]",
+   "sources": [
+    "reference/staticfiles.md",
+    "tutorial/frontend.md",
+    "tutorial/static-files.md",
+    "deployment/docker.md",
+    "how-to/custom-docs-ui-assets.md",
+    "tutorial/static-files.md",
+    "how-to/custom-docs-ui-assets.md",
+    "advanced/templates.md"
+   ]
+  },
+  {
+   "id": "q010",
+   "kind": "plain",
+   "answerable": true,
+   "passed": false,
+   "reason": "says not found",
+   "question": "When should I use async def instead of def?",
+   "seconds": 23.2,
+   "answer": "Here's a breakdown of when to use `async def` versus `def` based on the provided sources:\n\n1.  If you are using third-party libraries that tell you to call them with `await`, then declare your *path operation functions* with `async def` [1, 4].\n2.  If you are using a third-party library that communicates with something (a database, an API, the file system, etc.) and doesn't have support for using `await`, then declare your *path operation functions* as normally, with just `def` [1].\n3.  If your application (somehow) doesn't have to communicate with anything else and wait for it to respond, use `async def`, even if you don't need to use `await` inside [1].\n4.  If you just don't know, use normal `def` [1].\n5.  You can mix `def` and `async def` in your *path operation functions* as much as you need and define each one using the best option for you. FastAPI will do the right thing with them [1].\n6.  If you are coming from another async framework that does not work in the way described above and you are used to defining trivial compute-only *path operation functions* with plain `def` for a tiny performance gain (about 100 nanoseconds), please note that in **FastAPI** the effect would be quite opposite [3].\n7.  Any other utility function that you call directly can be created with normal `def` or `async def` and FastAPI won't affect the way you call it [5].\n8.  If you are using a library that tells you that you can call it with `await`, you need to create the *path operation functions* that use it with `async def`, like in: ```Python hl_lines=\"2-3\" @app.get(\"/burgers\") async def read_burgers(): burgers = await get_burgers(2) return burgers ``` [6].\n\nI could not find this in the documents.",
+   "sources": [
+    "async.md",
+    "tutorial/dependencies/index.md",
+    "async.md",
+    "async.md",
+    "async.md",
+    "async.md",
+    "async.md",
+    "async.md"
+   ]
+  },
+  {
+   "id": "q011",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "Which GPUs are supported?",
+   "seconds": 21.0,
+   "answer": "Ollama supports Nvidia GPUs with compute capability 5.0+ and driver version 550 and newer [1]. Nvidia GPUs with compute capability 5.0 through 6.2 require driver version 570 or newer [1]. Ollama supports Nvidia GPUs like the RTX 5060, RTX 5070, RTX PRO 4000 Blackwell, H200, H100, RTX 4090, RTX 4080 SUPER, RTX 4070 Ti SUPER, RTX 4070, RTX 4060 Ti, RTX 4060, RTX 3090 Ti, RTX 3090, RTX 3080 Ti, RTX 3080, RTX 3070 Ti, RTX 3070, RTX 3060 Ti, RTX 3060, RTX 3050 Ti, RTX 3050 [1]. It also supports AMD Radeon GPUs like the Radeon RX 7600, Ryzen AI 9 HX 375, and Instinct MI350X [3, 4]. The supported GPU types on linux are the following LLVM Targets [3].",
+   "sources": [
+    "gpu.mdx",
+    "gpu.mdx",
+    "gpu.mdx",
+    "gpu.mdx",
+    "gpu.mdx",
+    "gpu.mdx"
+   ]
+  },
+  {
+   "id": "q012",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I run it in Docker?",
+   "seconds": 28.2,
+   "answer": "You can run a model locally using the following command: [1] `docker exec -it ollama ollama run llama3.2`. More models can be found on the Ollama library at [https://ollama.com/library](https://ollama.com/library). [1] To use Ollama behind a proxy, you can pass `-e HTTPS_PROXY=https://proxy.example.com` when starting the container, or configure the Docker daemon. [3] Instructions for Docker Desktop, Windows, and Linux are available at [https://docs.docker.com/desktop/settings/mac/#proxies](https://docs.docker.com/desktop/settings/mac/#proxies), [https://docs.docker.com/desktop/settings/windows/#proxies](https://docs.docker.com/desktop/settings/windows/#proxies), and [https://docs.docker.com/desktop/settings/linux/#proxies](https://docs.docker.com/desktop/settings/linux/#proxies) respectively.  If using a self-signed certificate, you'll need to install the certificate as a system certificate. [3] To run Ollama with AMD GPUs, use the `rocm` tag and the command `docker run -d --device /dev/kfd --device /dev/dri -v ollama:/root/.ollama -p 11434:11434 --name ollama ollama/ollama:rocm`. [6] Vulkan is bundled into the `ollama/ollama` image and is enabled by default when the container can access the GPU devices. [6] You can disable Vulkan using `OLLAMA_VULKAN=0` or select specific Vulkan devices using `GGML_VK_VISIBLE_DEVICES=<ids>`. [6] To install Ollama with GPU acceleration in Docker, you need to install the NVIDIA Container Toolkit. [7] The VS Code integration guide can be found at [integrations/vscode.mdx](integrations/vscode.mdx). GPU acceleration is not available for Docker Desktop in macOS. [7] If running locally, use `host.docker.internal:11434` in your n8n configuration. [4] If running through docker, use `--add-host=host.docker.internal:host-gateway` or add the `extra_hosts` configuration to your docker compose file. [4] To build the Ollama image, use `docker build .` or `docker build --build-arg FLAVOR=rocm .` for ROCm builds. [5] To run tests, use `go test ./...`. [5] Ollama looks for native helper binaries and acceleration libraries in various layouts depending on the build type. [5]",
+   "sources": [
+    "docker.mdx",
+    "docker.mdx",
+    "faq.mdx",
+    "integrations/n8n.mdx",
+    "development.md",
+    "docker.mdx",
+    "faq.mdx",
+    "docker.mdx"
+   ]
+  },
+  {
+   "id": "q013",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I increase the context window size?",
+   "seconds": 15.5,
+   "answer": "You can increase the context window size in several ways. First, you can create a `Modelfile` that looks like `FROM <some model> PARAMETER num_ctx <context size>`. Then, use the `ollama create` command to create a new model with the updated context size [1]. Alternatively, you can use the `OLLAMA_CONTEXT_LENGTH` environment variable to set the default context window to a value like 8K or 8192 [2]. You can also specify the `num_ctx` parameter directly in the API call [2, 4].  The Ollama app allows you to change the context length via the slider under settings [3]. For larger repositories, especially with OpenCode or Opencode, you should set the context length to 64k or higher [4, 5].  If editing the context length for Ollama is not possible, you can update it when serving Ollama using the `OLLAMA_CONTEXT_LENGTH` environment variable [7].  For local models, you may need to reload the VS Code window and resend your prompt after setting the context length to at least 64k [6]. Finally, when using Cline, you can set the `Context Window` to at least 32K tokens [8].",
+   "sources": [
+    "api/openai-compatibility.mdx",
+    "faq.mdx",
+    "context-length.mdx",
+    "integrations/claude-code.mdx",
+    "integrations/opencode.mdx",
+    "integrations/vscode.mdx",
+    "context-length.mdx",
+    "integrations/cline.mdx"
+   ]
+  },
+  {
+   "id": "q014",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I create a custom model with its own system prompt?",
+   "seconds": 20.2,
+   "answer": "Here’s how to create a custom model with its own system prompt, based on the provided sources:\n\n1.  Define the model parameters in a `Modelfile`. [1, 4] This includes specifying the `model` name, `system` prompt, and potentially other parameters like `temperature` or `num_ctx`. The example in [4] shows how to create a `Modelfile` for a Mario blueprint, demonstrating the use of `SYSTEM` to set the assistant's behavior.\n\n2.  Use the `ollama create` command to create the model from the `Modelfile`. [6] This command takes the `Modelfile` as input and creates a new model in your Ollama environment.\n\n3.  Alternatively, you can use the `ollama pull` command to download a model, and then edit the `Modelfile` to set the desired system prompt. [6, 7]\n\n4.  The `Modelfile` uses Go template syntax, as shown in [2] and [7]. The `TEMPLATE` variable defines the full prompt template, including markers like `<|start_header_id|>` and `<|eot_id|>`.  The `{{ .System }}` variable is used to insert the system prompt into the template.\n\n5.  To view the `Modelfile` of a given model, use the `ollama show --modelfile` command. [4]",
+   "sources": [
+    "api.md",
+    "modelfile.mdx",
+    "api.md",
+    "modelfile.mdx",
+    "api.md",
+    "cli.mdx",
+    "template.mdx",
+    "api/openai-compatibility.mdx"
+   ]
+  },
+  {
+   "id": "q015",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I use the OpenAI Python library with the local server?",
+   "seconds": 25.0,
+   "answer": "[3, 6]\nYou can use the OpenAI Python library with the local server by setting the `base_url` to `http://localhost:11434/v1/`. The code in source [3] demonstrates this:\n\n```python\nimport os\nfrom openai import OpenAI\n\nclient = OpenAI(\n    base_url=\"http://localhost:11434/v1/\",\n    api_key=os.environ[\"OLLAMA_API_KEY\"],\n)\n\nresponse = client.chat.completions.create(\n    model=\"gemma4:31b\",\n    messages=[{\"role\": \"user\", \"content\": \"Say hello in one sentence.\"}],\n)\nprint(response.choices[0].message.content)\n```\n\nThe documentation in source [6] also provides links to the Python and JavaScript libraries for integration: [https://github.com/ollama/ollama-python](https://github.com/ollama/ollama-python) and [https://github.com/ollama/ollama-js](https://github.com/ollama/ollama-js).",
+   "sources": [
+    "api/openai-compatibility.mdx",
+    "api/openai-compatibility.mdx",
+    "api/openai-compatibility.mdx",
+    "api/openai-compatibility.mdx",
+    "api/openai-compatibility.mdx",
+    "index.mdx",
+    "api/introduction.mdx"
+   ]
+  },
+  {
+   "id": "q016",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I generate embeddings?",
+   "seconds": 13.3,
+   "answer": "You can generate embeddings directly from the command line using `ollama run embeddinggemma \"Hello world\"`, or pipe text to generate embeddings using `echo \"Hello world\" | ollama run embeddinggemma`. [1, 3, 6] The `/api/embed` endpoint can also be used with cURL or Python, accepting a JSON payload with the `model` and `input` parameters. [1, 2, 3, 4, 5, 7] When generating a batch of embeddings, pass an array of strings to the `input` parameter. [3, 7] The API returns L2-normalized (unit-length) vectors. [1]",
+   "sources": [
+    "capabilities/embeddings.mdx",
+    "api.md",
+    "capabilities/embeddings.mdx",
+    "api.md",
+    "api.md",
+    "api.md",
+    "api.md",
+    "capabilities/embeddings.mdx"
+   ]
+  },
+  {
+   "id": "q017",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I get JSON output that follows a schema?",
+   "seconds": 11.6,
+   "answer": "[1, 2, 3, 7, 8] You can provide a JSON schema in the `format` parameter. The model will generate a response that matches the schema. [2] It’s ideal to also pass the JSON schema as a string in the prompt to ground the model’s response. [7] Define schemas with Pydantic (Python) or Zod (JavaScript) so they can be reused for validation. [8]  You can use `z.toJSONSchema(Country)` to create a Zod schema from a Pydantic model.",
+   "sources": [
+    "api.md",
+    "capabilities/structured-outputs.mdx",
+    "capabilities/structured-outputs.mdx",
+    "api.md",
+    "api.md",
+    "api.md",
+    "capabilities/structured-outputs.mdx",
+    "capabilities/structured-outputs.mdx"
+   ]
+  },
+  {
+   "id": "q018",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "Where are the server logs?",
+   "seconds": 11.7,
+   "answer": "[1, 2, 6, 7] The server logs can be found in several locations depending on the operating system and how Ollama is running. On Mac, they are in `~/.ollama/logs/server.log` and `~/.ollama/logs/app.log`. On Windows, they are in `explorer %LOCALAPPDATA%\\Ollama` within files like `server.log` and `upgrade.log`. When running on Linux, you can view them with `journalctl -e -u ollama`. For cloud usage, Ollama does not store or log prompts or responses.",
+   "sources": [
+    "troubleshooting.mdx",
+    "windows.mdx",
+    "capabilities/speech.mdx",
+    "linux.mdx",
+    "cloud/faq.mdx",
+    "macos.mdx",
+    "faq.mdx",
+    "troubleshooting.mdx"
+   ]
+  },
+  {
+   "id": "q019",
+   "kind": "plain",
+   "answerable": true,
+   "passed": false,
+   "reason": "missing fact: ollama create|/api/create",
+   "question": "How do I import a GGUF model file?",
+   "seconds": 12.2,
+   "answer": "[1, 5] Import a GGUF model by creating a `Modelfile` containing a `FROM` command that points to the GGUF file. For a single-file GGUF model, use `FROM /path/to/file.gguf`. For a split GGUF model, use `FROM /path/to/model-*.gguf`. [5] specifies that the GGUF file location should be specified as an absolute path or relative to the `Modelfile` location.",
+   "sources": [
+    "import.mdx",
+    "api.md",
+    "api.md",
+    "import.mdx",
+    "modelfile.mdx",
+    "modelfile.mdx",
+    "api.md",
+    "import.mdx"
+   ]
+  },
+  {
+   "id": "q020",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I let the model call functions?",
+   "seconds": 15.0,
+   "answer": "You can let the model call functions by providing a list of tools in the `tools` parameter. The model will generate a response that includes a list of tool calls. See the [Chat request (Streaming with tools)](#chat-request-streaming-with-tools) example below. [6] Models can also explain the result of the tool call in the response. See the [Chat request (With history, with tools)](#chat-request-with-history-with-tools) example below. [6, 7]",
+   "sources": [
+    "api.md",
+    "cloud/models.mdx",
+    "api.md",
+    "capabilities/tool-calling.mdx",
+    "capabilities/tool-calling.mdx",
+    "api.md",
+    "quickstart.mdx",
+    "api.md"
+   ]
+  },
+  {
+   "id": "q021",
+   "kind": "exact",
+   "answerable": true,
+   "passed": false,
+   "reason": "missing fact: cannot|can't|can not|none of|not be set|must be explicitly|be explicitly specified|not allowed|not possible|mutually exclusive",
+   "question": "Can I use allow_credentials together with allow_origins set to a wildcard?",
+   "seconds": 15.1,
+   "answer": "[1, 3] You can configure it in your **FastAPI** application using the `CORSMiddleware`. You can also specify whether your backend allows: Credentials (Authorization headers, Cookies, etc). But `allow_origins`, `allow_methods` and `allow_headers` can be set to `['*']` if `allow_credentials` is set to `True`. All of them must be [explicitly specified](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS#credentialed_requests_and_wildcards).",
+   "sources": [
+    "tutorial/cors.md",
+    "tutorial/cors.md",
+    "tutorial/cors.md",
+    "benchmarks.md",
+    "release-notes.md",
+    "advanced/security/oauth2-scopes.md",
+    "release-notes.md",
+    "tutorial/security/oauth2-jwt.md"
+   ]
+  },
+  {
+   "id": "q022",
+   "kind": "exact",
+   "answerable": true,
+   "passed": false,
+   "reason": "says not found",
+   "question": "Difference between response_model and the return type annotation?",
+   "seconds": 22.8,
+   "answer": "Here’s a breakdown of the information from the provided sources, answering your question about the difference between `response_model` and the return type annotation in FastAPI:\n\n*   **[1, 4, 7]** The `response_model` parameter and the return type annotation both serve to define the expected structure of the data being returned by a FastAPI endpoint. However, they operate differently. The `response_model` parameter is a decorator parameter that tells FastAPI how to handle the response, including data validation, serialization, and filtering. It can be used even if the function's return type annotation is different, and it takes priority. The return type annotation is used to specify the type of the function's return value, and it's primarily for editor and tooling support (like mypy).\n\n*   **[2, 3, 6]** When the return type and the response model are different, FastAPI uses the `response_model` to filter and validate the data. This allows you to return a more complex object than what's declared in the return type annotation, while still benefiting from the type checking and data validation provided by Pydantic. The editor and tools will still be happy because the `response_model` is used to define the expected structure.\n\n*   **[5]** The return type annotation is used for validation and documentation, ensuring that the returned data conforms to the declared type. It also generates JSON Schema for OpenAPI documentation and enables faster JSON serialization using Rust.\n\n*   **[8]** This source confirms that the documentation was updated to clarify the use of return type annotations with Response Models, specifically addressing PR [#5873](https://github.com/tiangolo/fastapi/pull/5873).\n\nI could not find this in the documents.",
+   "sources": [
+    "tutorial/response-model.md",
+    "tutorial/response-model.md",
+    "tutorial/response-model.md",
+    "tutorial/response-model.md",
+    "tutorial/response-model.md",
+    "tutorial/response-model.md",
+    "tutorial/response-model.md",
+    "release-notes.md"
+   ]
+  },
+  {
+   "id": "q023",
+   "kind": "exact",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "What can FastAPI's HTTPException take as detail that Starlette's cannot?",
+   "seconds": 14.1,
+   "answer": "Here's a breakdown of the answers to your question, based on the provided sources:\n\n1.  **FastAPI** has its own `HTTPException`. [1]\n2.  FastAPI's `HTTPException` accepts any JSON-able data for the `detail` field, while Starlette's `HTTPException` only accepts strings for it. [1]\n3.  You should register Starlette's `HTTPException` when registering an exception handler. [1]\n4.  Starlette's exceptions are renamed to `StarletteHTTPException`. [1]\n\n",
+   "sources": [
+    "tutorial/handling-errors.md",
+    "alternatives.md",
+    "features.md",
+    "advanced/using-request-directly.md",
+    "tutorial/first-steps.md",
+    "alternatives.md",
+    "benchmarks.md",
+    "tutorial/testing.md"
+   ]
+  },
+  {
+   "id": "q024",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "db session should close after the request finishes, how?",
+   "seconds": 24.7,
+   "answer": "[1, 3] There are some use cases with specific conditions that could benefit from the old behavior of running the exit code of dependencies with `yield` before sending the response. For example, imagine you have code that uses a database session in a dependency with `yield` only to verify a user, but the database session is never used again in the *path operation function*, only in the dependency, **and** the response takes a long time to be sent, like a `StreamingResponse` that sends data slowly, but for some reason doesn't use the database. In this case, the database session would be held until the response is finished being sent, but if you don't use it, then it wouldn't be necessary to hold it. Before FastAPI 0.118.0, if you used a dependency with `yield`, it would run the exit code after the *path operation function* returned but right before sending the response. This change also meant that if you returned a `StreamingResponse`, the exit code of the dependency with `yield` would have been already run.  This behavior was reverted in 0.118.0, to make the exit code after `yield` be executed after the response is sent. If you have a database session in a dependency with `yield`, the `StreamingResponse` would not be able to use that session while streaming data because the session would have already been closed in the exit code after `yield`.\n\n[4] The dependency's `scope` determines when that exit code runs: With `scope=\"request\"` (the default), it runs after the response is sent. With `scope=\"function\"`, it runs after the *path operation function* finishes, before sending the response.\n\n[6] For example, you could use this to create a database session and close it after finishing. Only the code prior to and including the `yield` statement is executed before creating a response: The yielded value is what is injected into *path operations* and other dependencies: The code following the `yield` statement is executed after the response.",
+   "sources": [
+    "advanced/advanced-dependencies.md",
+    "advanced/advanced-dependencies.md",
+    "release-notes.md",
+    "advanced/advanced-dependencies.md",
+    "advanced/advanced-dependencies.md",
+    "tutorial/dependencies/dependencies-with-yield.md"
+   ]
+  },
+  {
+   "id": "q025",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "restrict what a token can do with scopes",
+   "seconds": 17.6,
+   "answer": "The token path operation modifies the token to return the scopes requested [1, 4, 6]. We are using the same `OAuth2PasswordRequestForm` which includes a `scopes` list with strings representing the scopes received in the request [1]. The scopes are then added to the JWT token [1, 4]. \n\nThe system verifies that all scopes required by the path operation and its dependencies are included in the token provided [2]. This is done using `security_scopes.scopes`, which contains a list of scopes as strings [2, 4, 6]. The `security_scopes` parameter is of type `SecurityScopes` and has a `scopes` property that includes all scopes required by itself and its dependencies [6].  The important thing is that `get_current_user` will have a different list of scopes to check for each path operation [7].  These scopes are determined by the scopes declared in each path operation and each dependency in the dependency tree for that specific path operation [7].  You can use `SecurityScopes` at any point, and in multiple places, it doesn't have to be at the \"root\" dependency [7]. [8]",
+   "sources": [
+    "advanced/security/oauth2-scopes.md",
+    "advanced/security/oauth2-scopes.md",
+    "advanced/security/oauth2-scopes.md",
+    "advanced/security/oauth2-scopes.md",
+    "advanced/security/oauth2-scopes.md",
+    "advanced/security/oauth2-scopes.md",
+    "advanced/security/oauth2-scopes.md",
+    "tutorial/security/oauth2-jwt.md"
+   ]
+  },
+  {
+   "id": "q026",
+   "kind": "exact",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "What does OLLAMA_KEEP_ALIVE do?",
+   "seconds": 12.0,
+   "answer": "The `OLLAMA_KEEP_ALIVE` environment variable controls how long a model stays in memory [1, 6]. It can be set to a duration string (like \"10m\" or \"24h\"), a number in seconds, a negative number to keep the model loaded indefinitely, or '0' to unload the model immediately after generating a response [1]. The `keep_alive` API parameter with the `/api/generate` and `/api/chat` endpoints will override the `OLLAMA_KEEP_ALIVE` setting [1].",
+   "sources": [
+    "faq.mdx",
+    "cloud/faq.mdx",
+    "windows.mdx",
+    "integrations/oh-my-pi.mdx",
+    "faq.mdx",
+    "faq.mdx",
+    "windows.mdx",
+    "faq.mdx"
+   ]
+  },
+  {
+   "id": "q027",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "where do the downloaded models live on disk",
+   "seconds": 12.9,
+   "answer": "Models are stored in the directory specified by the `OLLAMA_MODELS` environment variable. [3, 7] If this environment variable is not set, models are stored in one of the following locations depending on your operating system: macOS: `~/.ollama/models`, Linux: `/usr/share/ollama/.ollama/models`, and Windows: `C:\\Users\\%username%\\.ollama\\models`. [3] You can change the location of the Ollama application itself using the `/DIR` flag with the OllamaSetup.exe installer. [7]",
+   "sources": [
+    "faq.mdx",
+    "import.mdx",
+    "faq.mdx",
+    "api.md",
+    "cloud/models.mdx",
+    "integrations/claude-desktop.mdx",
+    "windows.mdx",
+    "macos.mdx"
+   ]
+  },
+  {
+   "id": "q028",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "how many requests can it serve at the same time?",
+   "seconds": 20.4,
+   "answer": "Ollama supports two levels of concurrent processing [2]. If your system has sufficient available memory (system memory when using CPU inference, or VRAM for GPU inference) then multiple models can be loaded at the same time. For a given model, if there is sufficient available memory when the model is loaded, it is configured to allow parallel request processing [2].\n\nThe `OLLAMA_MAX_LOADED_MODELS` setting controls the maximum number of models that can be loaded concurrently provided they fit in available memory [2]. The default is 3 \\* the number of GPUs or 3 for CPU inference [2].\n\nAdditionally, the `OLLAMA_NUM_PARALLEL` setting determines the maximum number of parallel requests each model will process at the same time, with a default of 1 [2].\n\nThe `OLLAMA_MAX_QUEUE` setting defines the maximum number of requests Ollama will queue when busy before rejecting additional requests [1]. The default is 512 [1].",
+   "sources": [
+    "faq.mdx",
+    "faq.mdx",
+    "capabilities/decision.mdx",
+    "api/cloud-usage.mdx",
+    "api/balance.mdx",
+    "quickstart.mdx",
+    "api/cloud-usage.mdx",
+    "quickstart.mdx"
+   ]
+  },
+  {
+   "id": "q029",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "my browser extension gets blocked by the server, how do I allow it?",
+   "seconds": 13.5,
+   "answer": "To allow additional web origins to access Ollama, you can configure the `OLLAMA_ORIGINS` environment variable [1]. For browser extensions, you’ll need to explicitly allow the extension’s origin pattern. Set `OLLAMA_ORIGINS` to include `chrome-extension://*`, `moz-extension://*`, and `safari-web-extension://*` if you wish to allow all browser extensions access, or specific extensions as needed [1]. If too many requests are sent to the local Ollama server, it responds with a `503` overloaded error. Set `OLLAMA_MAX_QUEUE` before starting the server to change the maximum number of queued requests [7].",
+   "sources": [
+    "faq.mdx",
+    "faq.mdx",
+    "api/streaming.mdx",
+    "integrations/pi.mdx",
+    "api.md",
+    "integrations/cline.mdx",
+    "faq.mdx",
+    "api/anthropic-compatibility.mdx"
+   ]
+  },
+  {
+   "id": "q030",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "company network needs a proxy for downloads",
+   "seconds": 16.4,
+   "answer": "[1, 2, 3, 6]\n\nTo use Ollama behind a proxy, you should set the `HTTPS_PROXY` environment variable to redirect outbound requests through the proxy server. Ensure the proxy certificate is installed as a system certificate. [1]  The Ollama Docker container image can be configured to use a proxy by passing `-e HTTPS_PROXY=https://proxy.example.com` when starting the container. [2] To expose Ollama on your network using a proxy server, configure the proxy to forward requests and optionally set required headers. [3]  Ollama allows cross-origin requests from `127.0.0.1` and `0.0.0.0` by default, and additional origins can be configured with the `OLLAMA_ORIGINS` environment variable. [6] \n\n",
+   "sources": [
+    "faq.mdx",
+    "faq.mdx",
+    "faq.mdx",
+    "faq.mdx",
+    "quickstart.mdx",
+    "faq.mdx",
+    "integrations/onyx.mdx",
+    "api.md"
+   ]
+  },
+  {
+   "id": "q031",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "my app sits behind a proxy that strips a path prefix and the docs page breaks",
+   "seconds": 40.9,
+   "answer": "The \"official\" way to access the app would be through the proxy with the path prefix that we defined [1, 2]. As we would expect, if you try the docs UI served by the server directly, without the path prefix in the URL, it won't work, because it expects to be accessed through the proxy [1, 2]. You can check it at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) [1, 2]. But if we access the docs UI at the \"official\" URL using the proxy with port `9999`, at `/api/v1/docs`, it works correctly [1, 2].\n\nIn these cases you can configure the server with `fastapi run --root-path`. The `root_path` is a mechanism provided by the ASGI specification (that FastAPI is built on, through Starlette) [2]. The `root_path` is used to handle these specific cases [2]. Having a proxy with a stripped path prefix, in this case, means that you could declare a path at `/app` in your code, but then, you add a layer on top (the proxy) that would put your **FastAPI** application under a path like `/api/v1` [2].\n\nThe IP `0.0.0.0` is commonly used to mean that the program listens on all the IPs available in that machine/server [3]. The docs UI would also need the OpenAPI schema to declare that this API `server` is located at `/api/v1` (behind the proxy) [3].\n\nNotice that even though you are accessing it at `http://127.0.0.1:8000/app` it shows the `root_path` of `/api/v1`, taken from the option `--root-path` [5]. And now start your app, using the `--root-path` option: [5]. Now, if you go to the URL with the port for the server: [http://127.0.0.1:8000/app](http://127.0.0.1:8000/app), you will see the normal response: [5].\n\nIf you open the URL with the port for Traefik, including the path prefix: [http://127.0.0.1:9999/api/v1/app](http://127.0.0.1:9999/api/v1/app). We get the same response: [5]. Of course, the idea here is that everyone would access the app through the proxy, so the version with the path prefix `/api/v1` is the \"correct\" one [5]. And the version without the path prefix (`http://127.0.0.1:8000/app`), provided by the server directly, would be exclusively for the _proxy_ (Traefik) to access it [5].\n\nBy default, **FastAPI** will create a `server` in the OpenAPI schema with the URL for the `root_path`. But you can also provide other alternative `servers`, for example if you want *the same* docs UI to interact with both a staging and a production environment [7]. If you pass a custom list of `servers` and there's a `root_path` (because your API lives behind a proxy), **FastAPI** will insert a \"server\" with this `root_path` at the beginning of the list [7].\n",
+   "sources": [
+    "advanced/behind-a-proxy.md",
+    "advanced/behind-a-proxy.md",
+    "advanced/behind-a-proxy.md",
+    "advanced/behind-a-proxy.md",
+    "advanced/behind-a-proxy.md",
+    "advanced/behind-a-proxy.md",
+    "advanced/behind-a-proxy.md"
+   ]
+  },
+  {
+   "id": "q032",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I run the app with several worker processes?",
+   "seconds": 17.9,
+   "answer": "You can run the app with several worker processes by using the `--workers` command line option with either the `fastapi` command or the `uvicorn` command. [1, 2, 3, 5, 6, 7] This allows you to take advantage of multiple cores in the CPU and handle more requests concurrently. [1, 2, 5, 6] The `fastapi` command uses the `--workers` option to start 4 worker processes, as shown in the example [6]. The `uvicorn` command also uses the `--workers` option to specify the number of worker processes, such as setting it to 4 [5, 6]. [1, 2] Each worker process runs the same API program, and they are commonly called workers [1]. [1]",
+   "sources": [
+    "deployment/concepts.md",
+    "deployment/server-workers.md",
+    "deployment/docker.md",
+    "deployment/concepts.md",
+    "deployment/server-workers.md",
+    "deployment/server-workers.md",
+    "deployment/server-workers.md",
+    "deployment/server-workers.md"
+   ]
+  },
+  {
+   "id": "q033",
+   "kind": "plain",
+   "answerable": true,
+   "passed": false,
+   "reason": "says not found",
+   "question": "Should I use several workers per container when running on Kubernetes?",
+   "seconds": 20.0,
+   "answer": "Based on the provided documents, here’s a breakdown of the recommendations for using multiple workers per container when running on Kubernetes:\n\n*   **Generally Not Recommended:** The documents strongly suggest that you should have **a single (Uvicorn) process per container** when using Kubernetes [1, 3]. This is because Kubernetes has integrated ways of handling replication at the cluster level, and using a process manager like Uvicorn with workers inside the container would add unnecessary complexity [3].\n\n*   **Special Cases Exist:** There are **special cases** where you *could* want to have a container with several Uvicorn worker processes [5]. This is typically only relevant if you are running database migrations or other preparatory steps that don’t need to be run in parallel [5].\n\n*   **Load Balancing:** When using Kubernetes or similar systems, a single load balancer can transmit requests to multiple containers running your app [6]. Each container would normally have just one process (e.g., a Uvicorn process).\n\n*   **Memory Considerations:** If you run a single process per container, you can set memory limits and requirements in your container management system (like Kubernetes) [7]. This allows for replication across machines while taking into account memory needs. If you run multiple processes per container, you need to ensure they don’t consume more memory than available.\n\nI could not find this in the documents.",
+   "sources": [
+    "deployment/docker.md",
+    "deployment/docker.md",
+    "deployment/docker.md",
+    "deployment/docker.md",
+    "deployment/docker.md",
+    "deployment/docker.md",
+    "deployment/docker.md",
+    "deployment/server-workers.md"
+   ]
+  },
+  {
+   "id": "q034",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "settings are read from disk on every request, how do I read them only once?",
+   "seconds": 44.8,
+   "answer": "Reading a file from disk is normally a costly (slow) operation, so you probably want to do it only once and then reuse the same settings object, instead of reading it for each request [1]. But every time we do:\n\n```Python\nSettings()\n```\n\na new `Settings` object would be created, and at creation it would read the `.env` file again [1]. If the dependency function was just like:\n\n```Python\ndef get_settings():\n    return Settings()\n```\n\nwe would create that object for each request, and we would be reading the `.env` file for each request [1, 2]. But as we are using the `@lru_cache` decorator on top, the `Settings` object will be created only once, the first time it's called [1, 5]. Then for any subsequent call of `get_settings()` in the dependencies for the next requests, instead of executing the internal code of `get_settings()` and creating a new `Settings` object, it will return the same object that was returned on the first call, again and again [1, 5]. If one of your dependencies is declared multiple times for the same *path operation*, for example, multiple dependencies have a common sub-dependency, **FastAPI** will know to call that sub-dependency only once per request [2]. And it will save the returned value in a <dfn title=\"A utility/system to store computed/generated values, to reuse them instead of computing them again.\">\"cache\"</dfn> and pass it to all the \"dependants\" that need it in that specific request, instead of calling the dependency multiple times for the same request [2]. In the case of our dependency `get_settings()`, the function doesn't even take any arguments, so it always returns the same value [5]. That way, it behaves almost as if it was just a global variable [5]. But as it uses a dependency function, then we can override it easily for testing [5]. `@lru_cache` is part of `functools` which is part of Python's standard library, you can read more about it in the [Python docs for `@lru_cache`](https://docs.python.org/3/library/functools.html#functools.lru_cache) [5]. `@lru_cache` modifies the function it decorates to return the same value that was returned the first time, instead of computing it again, executing the code of the function every time [5]. So, the function below it will be executed once for each combination of arguments. And then the values returned by each of those combinations of arguments will be used again and again whenever the function is called with exactly the same combination of arguments [5]. If you have many settings that possibly change a lot, maybe in different environments, it might be useful to put them on a file and then read them from it as if they were environment variables [4]. This practice is common enough that it has a name, these environment variables are commonly placed in a file `.env`, and the file is called a \"dotenv\" [4]. A file starting with a dot (`.`) is a hidden file in Unix-like systems, like Linux and macOS [4]. But a dotenv file doesn't really have to have that exact filename [4]. Pydantic has support for reading from these types of files using an external library [4]. You can read more at [Pydantic Settings: Dotenv (.env) support](https://pydantic.dev/docs/validation/latest/concepts/pydantic_settings/#dotenv-env-support) [4]. For this to work, add `python-dotenv` to your project with `uv add python-dotenv` [4]. Settings in a dependency In some occasions it might be useful to provide the settings from a dependency, instead of having a global object with `settings` that is used everywhere [8]. This could be especially useful during testing, as it's very easy to override a dependency with your own custom settings [8].",
+   "sources": [
+    "advanced/settings.md",
+    "tutorial/dependencies/sub-dependencies.md",
+    "advanced/settings.md",
+    "advanced/settings.md",
+    "advanced/settings.md",
+    "advanced/advanced-dependencies.md",
+    "advanced/settings.md",
+    "advanced/settings.md"
+   ]
+  },
+  {
+   "id": "q035",
+   "kind": "plain",
+   "answerable": true,
+   "passed": false,
+   "reason": "cites [9], which was not a source",
+   "question": "How do I load configuration values from a .env file?",
+   "seconds": 25.0,
+   "answer": "Here’s a breakdown of how to load configuration values from a `.env` file, based on the provided sources:\n\n1.  You can use Pydantic Settings to handle the settings or configurations for your application, with all the power of Pydantic models [5].\n2.  You can use `.env` files with it [5].\n3.  A file starting with a dot (`.`) is a hidden file in Unix-like systems, like Linux and macOS [1].\n4.  The `.env` file could have:\n\n    ```bash\n    ADMIN_EMAIL=\"deadpool@example.com\"\n    APP_NAME=\"ChimichangApp\"\n    ```\n\n    And then update your `config.py` with: {../..docs_src/settings/app03/config.py hl[9] *} [2].\n5.  If the dependency function was just like:\n\n    ```Python\n    def get_settings():\n        return Settings()\n    ```\n\n    we would create that object for each request, and we would be reading the `.env` file again [3].\n6.  The `model_config` attribute is used just for Pydantic configuration [2].\n7.  For this to work, add `python-dotenv` to your project with `uv add python-dotenv` [1, 2].\n8.  Environment variables (env vars) are values that live outside of your Python code, in the operating system, and can be read by your application and other programs [6, 7].\n9.  FastAPI applications commonly use environment variables for configuration such as database URLs, email credentials, and secret keys [7].\n10. You can use `@lru_cache` lets you avoid reading the dotenv file again and again for each request, while allowing you to override it during testing [5].",
+   "sources": [
+    "advanced/settings.md",
+    "advanced/settings.md",
+    "advanced/settings.md",
+    "tutorial/request-files.md",
+    "advanced/settings.md",
+    "advanced/settings.md",
+    "environment-variables.md",
+    "fastapi-cli.md"
+   ]
+  },
+  {
+   "id": "q036",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I run code once when the application starts and again when it shuts down?",
+   "seconds": 28.4,
+   "answer": "You can define this *startup* and *shutdown* logic using the `lifespan` parameter of the `FastAPI` app, and a \"context manager\" (I'll show you what that is in a second). [2] You can define logic (code) that should be executed before the application **starts up**. This means that this code will be executed **once**, **before** the application **starts receiving requests**. [2] The same way, you can define logic (code) that should be executed when the application is **shutting down**. In this case, this code will be executed **once**, **after** having handled possibly **many requests**. [2] The `shutdown` would happen when you are **stopping** the application. [3] To add a function that should be run when the application is shutting down, declare it with the event `\"shutdown\"`: [5] Here, the `shutdown` event handler function will write a text line `\"Application shutdown\"` to a file `log.txt`. [5] Notice that in this case we are using a standard Python `open()` function that interacts with a file. [5] So, it involves I/O (input/output), that requires \"waiting\" for things to be written to disk. [5] In general, you will probably want the server program (e.g. Uvicorn) to be started automatically on server startup, and without needing any **human intervention**, to have a process always running with your API (e.g. Uvicorn running your FastAPI app). [6] The simpler the problem solved by the tool, the better performance it will get. And most of the benchmarks don't test the additional features provided by the tool. [4] FastAPI provides more features on top of Starlette. Features that you almost always need when building APIs, like data validation and serialization. [4] `@lru_cache` modifies the function it decorates to return the same value that was returned the first time, instead of computing it again, executing the code of the function every time. [7]",
+   "sources": [
+    "advanced/events.md",
+    "advanced/events.md",
+    "tutorial/index.md",
+    "benchmarks.md",
+    "advanced/events.md",
+    "deployment/concepts.md",
+    "advanced/settings.md"
+   ]
+  },
+  {
+   "id": "q037",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "how do I notice that a websocket client went away?",
+   "seconds": 14.4,
+   "answer": "[1, 2] When a client disconnects, a `WebSocketDisconnect` exception is raised, you can catch it. [3] When a client disconnects, a `WebSocketDisconnect` exception is raised, you can catch it. [5] Each WebSocket connection has a span such as `WS /ws/{room}`, covering the handler and dependency cleanup. [7] You can use the same `TestClient` to test WebSockets. [8] In the output, there's a line with something like: `INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)`.",
+   "sources": [
+    "advanced/websockets.md",
+    "reference/websockets.md",
+    "reference/websockets.md",
+    "advanced/websockets.md",
+    "advanced/opentelemetry.md",
+    "advanced/websockets.md",
+    "advanced/testing-websockets.md",
+    "tutorial/first-steps.md"
+   ]
+  },
+  {
+   "id": "q038",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I force all requests to use HTTPS?",
+   "seconds": 73.1,
+   "answer": "[1, 2, 5] It is easy to assume that HTTPS is something that is just \"enabled\" or not. But it is way more complex than that. To **learn the basics of HTTPS**, from a consumer perspective, check [https://howhttps.works/](https://howhttps.works/). Now, from a **developer's perspective**, here are several things to keep in mind while thinking about HTTPS: For HTTPS, the **server** needs to **have \"certificates\"** generated by a **third party**. Those certificates are actually **acquired** from the third party, not \"generated\". Certificates have a **lifetime**. They **expire** and then they need to be **renewed**, **acquired again** from the third party. The encryption of the connection happens at the **TCP level**. That's one layer **below HTTP**. So, the **certificate and encryption** handling is done **before HTTP**. TCP doesn't know about \"domains\". Only about IP addresses. The information about the **specific domain** requested goes in the **HTTP data**. The **HTTPS certificates** \"certify\" a **certain domain**, but the protocol and encryption happen at the TCP level, **before knowing** which domain is being dealt with. By default, that would mean that you can only have **one HTTPS certificate per IP address**. No matter how big your server is or how small each application you have on it might be. There is a **solution** to this, however. There's an **extension** to the **TLS** protocol (the one handling the encryption at the TCP level, before HTTP) called **[<abbr title=\"Server Name Indication\">SNI</abbr>](https://en.wikipedia.org/wiki/Server_Name_Indication)**. This SNI extension allows one single server (with a **single IP address**) to have **several HTTPS certificates** and serve **multiple HTTPS domains/applications**. For this to work, a **single** component (program) running on the server, listening on the **public IP address**, must have **all the HTTPS certificates** in the server. After obtaining a secure connection, the communication protocol is **still HTTP**. The contents are **encrypted**, even though they are being sent with the **HTTP protocol**.\n\n[2] It is a common practice to have **one program/HTTP server** running on the server (the machine, host, etc.) and **managing all the HTTPS parts**: receiving the **encrypted HTTPS requests**, sending the **decrypted HTTP requests** to the actual HTTP application running in the same server (the **FastAPI** application, in this case), take the **HTTP response** from the application, **encrypt it** using the appropriate **HTTPS certificate** and sending it back to the client using **HTTPS**. This server is often called a **[TLS Termination Proxy](https://en.wikipedia.org/wiki/TLS_termination_proxy)**. Some of the options you could use as a TLS Termination Proxy are: Traefik (that can also handle certificate renewals), Caddy (that can also handle certificate renewals), Nginx, HAProxy.\n\n[3] `HTTPSRedirectMiddleware` Enforces that all incoming requests must either be `https` or `wss`. Any incoming request to `http` or `ws` will be redirected to the secure scheme instead.\n\n[4] A `Request` has a `request.scope` attribute, that's just a Python `dict` containing the metadata related to the request. A `Request` also has a `request.receive`, that's a function to \"receive\" the body of the request. The `scope` `dict` and `receive` function are both part of the ASGI specification. And those two things, `scope` and `receive`, are what is needed to create a new `Request` instance. To learn more about the `Request` check [Starlette's docs about Requests](https://starlette.dev/requests/). The only thing the function returned by `GzipRequest.get_route_handler` does differently is convert the `Request` to a `GzipRequest`. Doing this, our `GzipRequest` will take care of decompressing the data (if necessary) before passing it to our *path operations*. After that, all of the processing logic is the same. But because of our changes in `GzipRequest.body`, the request body will be automatically decompressed when it is loaded by **FastAPI** when needed.\n\n[5] All this renewal process, while still serving the app, is one of the main reasons why you would want to have a **separate system to handle HTTPS** with a TLS Termination Proxy instead of just using the TLS certificates with the application server directly (e.g. Uvicorn via FastAPI CLI). When using a proxy to handle HTTPS, your **application server** (for example Uvicorn via FastAPI CLI) doesn't know anything about the HTTPS process, it communicates with plain HTTP with the **TLS Termination Proxy**. This **proxy** would normally set some HTTP headers on the fly before transmitting the request to the **application server**, to let the application server know that the request is being **forwarded** by the proxy. The proxy headers are: [X-Forwarded-For](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-For), [X-Forwarded-Proto](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-Proto), [X-Forwarded-Host](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Forwarded-Host). Nevertheless, as the **application server** doesn't know it is behind a trusted **proxy**, by default, it wouldn't trust those headers. But you can configure the **application server** to trust the *forwarded* headers sent by the **proxy**. If you are using FastAPI CLI, you can use the *CLI Option* `--forwarded-allow-ips` to tell it from which IPs it should trust those *forwarded* headers. For example, if the **application server** is only receiving communication from the trusted **proxy**, you can set it to `--forwarded-allow-ips=\"*\"` to make it trust all incoming IPs, as it will only receive requests from whatever is the IP used by the **proxy**. This way the application would be able to know what is its own public URL, if it is using HTTPS, the domain, etc.\n\n[6] The application would process the request and send a **plain (unencrypted) HTTP response** to the TLS Termination Proxy. The TLS Termination Proxy would then **encrypt the response** using the cryptography agreed before (that started with the certificate for `someapp.example.com`), and send it back to the browser. Next, the browser would verify that the response is valid and encrypted with the right cryptographic key, etc. It would then **decrypt the response** and process it.\n\n[7] Here's an example of how an HTTPS API could look, step by step, paying attention mainly to the ideas important for developers. It would probably all start by you **acquiring** some **domain name**. Then, you would configure it in a DNS server (possibly your same cloud provider). You would probably get a cloud server (a virtual machine) or something similar, and it would have a <dfn title=\"Doesn't change over time. Not dynamic.\">fixed</dfn> **public IP address**. In the DNS server(s) you would configure a record (an \"`A record`\") to point **your domain** to the public **IP address of your server**. You would probably do this just once, the first time, when setting everything up. This Domain Name part is way before HTTPS, but as everything depends on the domain and the IP address, it's worth mentioning it here.\n",
+   "sources": [
+    "deployment/https.md",
+    "deployment/https.md",
+    "advanced/middleware.md",
+    "how-to/custom-request-and-route.md",
+    "deployment/https.md",
+    "deployment/https.md",
+    "deployment/https.md"
+   ]
+  },
+  {
+   "id": "q039",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "guard the app against forged Host headers",
+   "seconds": 36.3,
+   "answer": "The `TrustedHostMiddleware` [1] enforces that all incoming requests must either be `https` or `wss`. Any incoming request to `http` or `ws` will be redirected to the secure scheme instead. The `HTTPSRedirectMiddleware` also enforces that all incoming requests have a correctly set `Host` header, in order to guard against HTTP Host Header attacks [1, 2].\n\nWhen using a proxy to handle HTTPS, your application server doesn't know anything about the HTTPS process, it communicates with plain HTTP with the TLS Termination Proxy [2]. The proxy would normally set some HTTP headers on the fly before transmitting the request to the application server, to let the application server know that the request is being forwarded by the proxy. These headers include `X-Forwarded-For`, `X-Forwarded-Proto`, and `X-Forwarded-Host` [2, 3].\n\nThe **proxy** intercepts the original client request and adds the special *forwarded* headers (`X-Forwarded-*`) before passing the request to the **application server** [3]. These headers preserve information about the original request that would otherwise be lost: **X-Forwarded-For**: The original client's IP address, **X-Forwarded-Proto**: The original protocol (`https`), and **X-Forwarded-Host**: The original host (`mysuperapp.com`) [3].\n\nBehind a Proxy [5], proxies like Traefik or Nginx could handle HTTPS certificates and other things. A **proxy** in front of your application would normally set some headers on the fly before sending the requests to your server to let the server know that the request was forwarded by the proxy, letting it know the original (public) URL, including the domain, that it is using HTTPS, etc. [5].\n\nThe `Header` has a little extra functionality on top of what `Path`, `Query` and `Cookie` provide [6]. Most of the standard headers are separated by a \"hyphen\" character, also known as the \"minus symbol\" (`-`) [6]. But a variable like `user-agent` is invalid in Python. So, by default, `Header` will convert the parameter names characters from underscore (`_`) to hyphen (`-`) to extract and document the headers [6].\n\nImagine you build a way to run a local AI agent [7]. It provides an API at `http://localhost:8000/v1/agents/multivac` and a frontend at `http://localhost:8000`. Then using the frontend you can make the AI agent do things on your behalf. As it's running locally, and not in the open internet, you decide to not have any authentication set up, just trusting the access to the local network. Then one of your users could install it and run it locally. Then they could open a malicious website, e.g. something like `https://evilhackers.example.com` and that malicious website sends requests using `fetch()` with a `Blob` body to the local API at `http://localhost:8000/v1/agents/multivac`. Even though the host of the malicious website and the local app is different, the browser won't trigger a CORS preflight request because it's running without any authentication, it doesn't have to send any credentials [7].",
+   "sources": [
+    "advanced/middleware.md",
+    "deployment/https.md",
+    "advanced/behind-a-proxy.md",
+    "reference/responses.md",
+    "advanced/behind-a-proxy.md",
+    "tutorial/header-params.md",
+    "advanced/strict-content-type.md"
+   ]
+  },
+  {
+   "id": "q040",
+   "kind": "plain",
+   "answerable": true,
+   "passed": false,
+   "reason": "cites no source",
+   "question": "How do I compress large responses?",
+   "seconds": 38.7,
+   "answer": "Here's a breakdown of the information from the provided sources, answering your question about optimizing JSON performance in FastAPI:\n\n1.  There were a couple of custom FastAPI response classes that were intended to optimize JSON performance. However, they are now deprecated as you will now get better performance by using a [Response Model - Return Type](https://fastapi.tiangolo.com/tutorial/response-model/). That way, Pydantic will serialize the data into JSON bytes on the Rust side, which will achieve better performance than these custom JSON responses. Read more about it in [Custom Response - HTML, Stream, File, others - `orjson` or Response Model](https://fastapi.tiangolo.com/advanced/custom-response/#orjson-or-response-model).\n\n2.  `HTMLResponse` Takes some text or bytes and returns an HTML response, as you read above. `PlainTextResponse` Takes some text or bytes and returns a plain text response. This is the default response used in **FastAPI**, as you read above. But if you declare a response model or return type, that will be used directly to serialize the data to JSON, and a response with the right media type for JSON will be returned directly, without using the `JSONResponse` class.\n\n3.  You can create your own custom response class, inheriting from `Response` and using it. For example, let's say that you want to use [`orjson`](https://github.com/ijl/orjson) with some settings. Let's say you want it to return indented and formatted JSON, so you want to use the orjson option `orjson.OPT_INDENT_2`. You could create a `CustomORJSONResponse`. The main thing you have to do is create a `Response.render(content)` method that returns the content as `bytes`.\n\n4.  If your *path operations* return an arbitrary object with attributes (e.g. `my_item.name` instead of `my_item[\"name\"]`) AND you use a `response_model`, make sure to update the Pydantic models with `orm_mode = True` as described in the docs (link above).\n\n5.  If what you are looking for is performance, you are probably better off using a [Response Model](../tutorial/response-model.md) than an `orjson` response. With a response model, FastAPI will use Pydantic to serialize the data to JSON, without using intermediate steps, like converting it with `jsonable_encoder`, which would happen in any other case. And under the hood, Pydantic uses the same underlying Rust mechanisms as `orjson` to serialize to JSON, so you will already get the best performance with a response model.\n\n6.  In short, if you want the maximum performance, use a [Response Model](../tutorial/response-model.md) and don't declare a `response_class` in the *path operation decorator*. To return a response with HTML directly from **FastAPI**, use `HTMLResponse`. Import `HTMLResponse`. Pass `HTMLResponse` as the parameter `response_class` of your *path operation decorator*.\n\n7.  The parameter `response_class` will also be used to define the \"media type\" of the response. In this case, the HTTP header `Content-Type` will be set to `text/html`. And it will be documented as such in OpenAPI.\n\n8.  If you want to override the response from inside of the function but at the same time document the \"media type\" in OpenAPI, you can use the `response_class` parameter AND return a `Response` object. The `response_class` will then be used only to document the OpenAPI *path operation*, but your `Response` will be used as is.\n",
+   "sources": [
+    "reference/responses.md",
+    "advanced/custom-response.md",
+    "advanced/custom-response.md",
+    "release-notes.md",
+    "advanced/middleware.md",
+    "advanced/custom-response.md",
+    "advanced/custom-response.md",
+    "advanced/custom-response.md"
+   ]
+  },
+  {
+   "id": "q041",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "turn the API docs off in production",
+   "seconds": 17.0,
+   "answer": "You can use settings and environment variables to configure OpenAPI conditionally depending on the environment, and even disable it entirely [1]. Hiding your documentation user interfaces in production shouldn't be the way to protect your API [1]. If you set the environment variable `OPENAPI_URL` to the empty string, you will get a `404 Not Found` error when trying to access `/openapi.json`, `/docs`, or `/redoc` [3]. You can customize several metadata configurations in your **FastAPI** application [4]. To disable the automatic docs when using a custom CDN, set their URLs to `None` when creating your `FastAPI` app [2, 5].",
+   "sources": [
+    "how-to/conditional-openapi.md",
+    "how-to/custom-docs-ui-assets.md",
+    "how-to/conditional-openapi.md",
+    "tutorial/metadata.md",
+    "how-to/custom-docs-ui-assets.md",
+    "advanced/sub-applications.md",
+    "tutorial/bigger-applications.md",
+    "release-notes.md"
+   ]
+  },
+  {
+   "id": "q042",
+   "kind": "exact",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "What does syntaxHighlight change in the Swagger UI?",
+   "seconds": 11.3,
+   "answer": "You can disable syntax highlighting in Swagger UI [1]. You can also change the syntax highlighting theme [2]. To configure these, you pass the `swagger_ui_parameters` argument when creating the `FastAPI()` app object or to the `get_swagger_ui_html()` function [4]. FastAPI converts the configurations to JSON to make them compatible with Swagger UI [4].  Specifically, to disable `deepLinking` you could pass these settings to `swagger_ui_parameters` [7]. Features include enabling configuring Swagger UI parameters [5].",
+   "sources": [
+    "how-to/configure-swagger-ui.md",
+    "how-to/configure-swagger-ui.md",
+    "how-to/configure-swagger-ui.md",
+    "how-to/configure-swagger-ui.md",
+    "release-notes.md",
+    "release-notes.md",
+    "how-to/configure-swagger-ui.md",
+    "release-notes.md"
+   ]
+  },
+  {
+   "id": "q043",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "Which GraphQL library is recommended?",
+   "seconds": 15.4,
+   "answer": "[1, 5, 7] Strawberry is the recommended library as it has the design closest to FastAPI's design, it's all based on type annotations. If you need GraphQL, I still would recommend you check out Strawberry. \n\n[2] You can learn more about GraphQL in the official GraphQL documentation. \n\n[3] Here are some of the GraphQL libraries that have ASGI support: Strawberry, Ariadne, Tartiflette, and Graphene. \n\n[4] If you are using third party libraries that tell you to call them with `await`, then declare your path operation functions with `async def` like: @app.get(\"/\") async def read_results(): results = await some_library() return results. \n\n[5] As FastAPI is based on the ASGI standard, it's very easy to integrate any GraphQL library also compatible with ASGI. \n\n[6] Update GraphQL docs, recommend Strawberry.",
+   "sources": [
+    "how-to/graphql.md",
+    "how-to/graphql.md",
+    "how-to/graphql.md",
+    "async.md",
+    "how-to/graphql.md",
+    "release-notes.md",
+    "how-to/graphql.md",
+    "release-notes.md"
+   ]
+  },
+  {
+   "id": "q044",
+   "kind": "loose",
+   "answerable": true,
+   "passed": false,
+   "reason": "cites no source",
+   "question": "client sends only the changed fields, how do I update without overwriting the rest?",
+   "seconds": 25.6,
+   "answer": "To apply partial updates you would: (1, 2, 3, 4)\n* (Optionally) use `PATCH` instead of `PUT`. (1)\n* Retrieve the stored data. (1)\n* Put that data in a Pydantic model. (1)\n* Generate a `dict` without default values from the input model (using `exclude_unset`). (1, 5, 6)\n* Create a copy of the stored model, updating its attributes with the received partial updates (using the `update` parameter). (1)\n* Convert the copied model to something that can be stored in your DB (for example, using the `jsonable_encoder`). (1)\n* Save the data to your DB. (1)\n* Return the updated model. (1)\n\nWe can **update a hero**. For this we use an HTTP `PATCH` operation. (6)\nAnd in the code, we get a `dict` with all the data sent by the client, **only the data sent by the client**, excluding any values that would be there just for being the default values. To do it we use `exclude_unset=True`. (6)\n\nOmitted `bool` and `bool | None` form fields are now interpreted as `False`, matching unchecked HTML checkboxes. This applies to individual `Form` parameters and form models, including required fields and fields with defaults of `True` or `None`. The inferred value is considered explicitly set, including in `model_dump(exclude_unset=True)`. (8)",
+   "sources": [
+    "tutorial/body-updates.md",
+    "tutorial/sql-databases.md",
+    "tutorial/body-updates.md",
+    "release-notes.md",
+    "tutorial/body-updates.md",
+    "tutorial/sql-databases.md",
+    "release-notes.md",
+    "release-notes.md"
+   ]
+  },
+  {
+   "id": "q045",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I limit a path parameter to a fixed list of values?",
+   "seconds": 29.1,
+   "answer": "You can use an `Enum` class to define a *path parameter* that receives a *path* with predefined values [1]. These values will be the available valid values.\n\nIf you are wondering, \"AlexNet\", \"ResNet\", and \"LeNet\" are just names of Machine Learning <dfn title=\"Technically, Deep Learning model architectures\">models</dfn> [1, 2].\n\nThe URL for that file would be something like: `/files/home/johndoe/myfile.txt` [3].\n\nYou can declare multiple path parameters and query parameters at the same time, **FastAPI** knows which is which [4].\n\nIf you don't want to add a specific value but just make it optional, set the default as `None` [4].\n\nYou can declare the query parameter `needy` as a required query parameter of type `str` [4].\n\nIt doesn't matter for **FastAPI** if you re-order the parameters, it will detect the parameters by their names, types and default declarations (`Query`, `Path`, etc), it doesn't care about the order [5].\n\nWith `Query` and `Path` (and others you'll see later) you can declare number constraints. Here, with `ge=1`, `item_id` will need to be an integer number \"`g`reater than or `e`qual\" to `1` [6].\n\nBetter with `Annotated` [6].\n\nThis is probably not as important or necessary if you use `Annotated` [5].\n\nHere's a **small trick** that can be handy, but you won't need it often [7]. If you want to: declare the `q` query parameter without a `Query` nor any default value, declare the path parameter `item_id` using `Path`, have them in a different order, not use `Annotated`, pass `*`, as the first parameter of the function [7].",
+   "sources": [
+    "tutorial/path-params.md",
+    "tutorial/path-params.md",
+    "tutorial/path-params.md",
+    "tutorial/query-params.md",
+    "tutorial/path-params-numeric-validations.md",
+    "tutorial/path-params-numeric-validations.md",
+    "tutorial/path-params-numeric-validations.md",
+    "tutorial/path-params.md"
+   ]
+  },
+  {
+   "id": "q046",
+   "kind": "loose",
+   "answerable": true,
+   "passed": false,
+   "reason": "says not found",
+   "question": "show in the docs that an endpoint should no longer be used",
+   "seconds": 34.9,
+   "answer": "Here's a breakdown of the information from the provided sources, answering potential questions about the software team's work:\n\n*   **0.56.0 Release Notes:** This release focused on the `root_path` parameter, deprecating `openapi_prefix` and updating documentation to reflect the new functionality. PRs [#1239](https://github.com/tiangolo/fastapi/pull/1239) and [#1557](https://github.com/tiangolo/fastapi/pull/1557) were key in this release.\n\n*   **Internal - 0.162.3 Release Notes:** This release focused on cleaning up documentation snippets and updating the docs theme. PRs [#16724](https://github.com/fastapi/fastapi/pull/16724), [#16722](https://github.com/fastapi/fastapi/pull/16722), [#16707](https://github.com/fastapi/fastapi/pull/16707), [#16701](https://github.com/fastapi/fastapi/pull/16701), [#16700](https://github.com/fastapi/fastapi/pull/16700), and [#16699](https://github.com/fastapi/fastapi/pull/16699) were involved.\n\n*   **Deprecating parameters:** To mark a parameter as deprecated in the documentation, use the `deprecated=True` argument when creating the `Query` object. This will clearly indicate to users that the parameter is no longer recommended for use. [7]\n\n*   **Disabling automatic docs for static files:** To disable the automatic docs for static files, set their URLs to `None` when creating your `FastAPI` app. [4]\n\n*   **Response description:** To define the description of the response, shown in the docs UI, read the docs for [Tutorial - Path Operation Configurations - Response description](../tutorial/path-operation-configuration.md#response-description). [8]\n\n*   **Deprecating a *Path Operation*:** To deprecate a *path operation*, and show it in the docs UI, read the docs for [Tutorial - Path Operation Configurations - Deprecation](../tutorial/path-operation-configuration.md#deprecate-a-path-operation). [8] I could not find this in the documents.",
+   "sources": [
+    "release-notes.md",
+    "release-notes.md",
+    "release-notes.md",
+    "how-to/custom-docs-ui-assets.md",
+    "release-notes.md",
+    "tutorial/query-params-str-validations.md",
+    "release-notes.md",
+    "how-to/general.md"
+   ]
+  },
+  {
+   "id": "q047",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I hide one endpoint from the generated API docs?",
+   "seconds": 24.7,
+   "answer": "You can disable the automatic docs by setting their URLs to `None` when creating your `FastAPI` app [4, 6]. This effectively hides the documentation user interfaces in production [1]. Hiding the documentation just makes it more difficult to understand how to interact with your API, and could make it more difficult for you to debug it in production [1]. You can use settings and environment variables to configure OpenAPI conditionally depending on the environment, and even disable it entirely [1]. If you want to secure your API, there are several better things you can do, for example: make sure you have well defined Pydantic models for your request bodies and responses [1], configure any required permissions and roles using dependencies [1], never store plaintext passwords, only password hashes [1], implement and use well-known cryptographic tools, like pwdlib and JWT tokens, etc. [1], add more granular permission controls with OAuth2 scopes where needed [1]. If you integrate your API with an OAuth2 provider, you will be able to authenticate and come back to the API docs with the acquired credentials [2]. You can modify the OpenAPI schema to add a custom `x-logo` to the `info` \"object\" [5]. You can use the property `.openapi_schema` as a \"cache\", to store your generated schema [5]. If you pass a custom list of `servers` and there's a `root_path` (because your API lives behind a proxy), **FastAPI** will insert a \"server\" with this `root_path` at the beginning of the list [7]. To exclude a *path operation* from the generated OpenAPI schema (and thus, from the automatic documentation systems), use the parameter `include_in_schema` and set it to `False` [8].",
+   "sources": [
+    "how-to/conditional-openapi.md",
+    "how-to/custom-docs-ui-assets.md",
+    "how-to/custom-docs-ui-assets.md",
+    "how-to/conditional-openapi.md",
+    "how-to/extending-openapi.md",
+    "release-notes.md",
+    "advanced/behind-a-proxy.md",
+    "advanced/path-operation-advanced-configuration.md"
+   ]
+  },
+  {
+   "id": "q048",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I replace a dependency with a fake one in tests?",
+   "seconds": 18.2,
+   "answer": "You can override a dependency for testing by putting it as a key in `app.dependency_overrides` and assigning your dependency override (another function) as the value [1, 8]. You can reset these overrides by setting `app.dependency_overrides` to an empty dictionary [1]. You can also set the override at the beginning of the test function and reset it at the end [1]. If you want to test an external service, you can override the dependency that calls it and use a mock user for tests [2].",
+   "sources": [
+    "advanced/testing-dependencies.md",
+    "advanced/testing-dependencies.md",
+    "advanced/testing-dependencies.md",
+    "release-notes.md",
+    "release-notes.md",
+    "release-notes.md",
+    "tutorial/dependencies/sub-dependencies.md",
+    "advanced/advanced-dependencies.md"
+   ]
+  },
+  {
+   "id": "q049",
+   "kind": "loose",
+   "answerable": true,
+   "passed": false,
+   "reason": "says not found",
+   "question": "my test function is async and TestClient does not work in it",
+   "seconds": 23.6,
+   "answer": "Here's a breakdown of the information from the provided sources, addressing the question about asynchronous tests and the `TestClient`:\n\n1.  pytest.mark.anyio tells pytest that this test function should be called asynchronously. [1, 2]\n2.  To use `TestClient`, first install [`httpx`](https://www.python-httpx.org). [4]\n3.  The `TestClient` is based on [HTTPX](https://www.python-httpx.org), and luckily, we can use it directly to test the API. [1, 3]\n4.  If your application relies on lifespan events, the `AsyncClient` won't trigger these events. To ensure they are triggered, use `LifespanManager` from [florimondmanca/asgi-lifespan](https://github.com/florimondmanca/asgi-lifespan#usage). [2, 5]\n5.  If you encounter a `RuntimeError: Task attached to a different loop` when integrating asynchronous function calls in your tests, remember to instantiate objects that need an event loop only within async functions, e.g. an `@app.on_event(\"startup\")` callback. [5]\n6.  You can only use `await` inside of functions created with `async def`. [6, 7]\n7.  Functions defined with `async def` have to be \"awaited\". So, functions with `async def` can only be called inside of functions defined with `async def` too. [7]\n8.  FastAPI will do the right thing with them. [7]\n\nI could not find this in the documents.",
+   "sources": [
+    "advanced/async-tests.md",
+    "advanced/async-tests.md",
+    "advanced/async-tests.md",
+    "tutorial/testing.md",
+    "advanced/async-tests.md",
+    "async.md",
+    "async.md",
+    "reference/testclient.md"
+   ]
+  },
+  {
+   "id": "q050",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "compare a username and password without leaking timing information",
+   "seconds": 15.5,
+   "answer": "Using `secrets.compare_digest()` will be safe against timing attacks [2, 3]. It will take the same time to compare `stanleyjobsox` to `stanleyjobson` as it does to compare `johndoe` to `stanleyjobson` [2]. This prevents attackers from guessing usernames and passwords by observing the time it takes for the application to respond [1, 3, 7]. When `authenticate_user` is called with a username that doesn't exist in the database, we still run `verify_password` against a dummy hash to prevent timing attacks [4]. If your database is stolen, the thief won't have your users' plaintext passwords, only the hashes [5, 8].",
+   "sources": [
+    "advanced/security/http-basic-auth.md",
+    "advanced/security/http-basic-auth.md",
+    "advanced/security/http-basic-auth.md",
+    "tutorial/security/oauth2-jwt.md",
+    "tutorial/security/simple-oauth2.md",
+    "tutorial/security/simple-oauth2.md",
+    "advanced/security/http-basic-auth.md",
+    "tutorial/security/oauth2-jwt.md"
+   ]
+  },
+  {
+   "id": "q051",
+   "kind": "loose",
+   "answerable": true,
+   "passed": false,
+   "reason": "says not found",
+   "question": "add a response header with the time each request took",
+   "seconds": 27.9,
+   "answer": "You can declare a parameter of type `Response` in your *path operation function* (as you can do for cookies) [1]. And then you can set headers in that *temporary* response object [1]. You can also declare the `Response` parameter in dependencies, and set headers (and cookies) in them [1]. You can add code to be run with the `request`, before any *path operation* receives it [2]. And also after the `response` is generated, before returning it [2]. For example, you could add a custom header `X-Process-Time` containing the time in seconds that it took to process the request and generate a response [2]. You can also return any object you need, as you normally would (a `dict`, a database model, etc) [1]. The main `Response` class, all the other responses inherit from it [6]. You can return it directly [6]. It accepts the following parameters: `content`, `status_code`, `headers`, `media_type` [6]. FastAPI (actually Starlette) will automatically include a Content-Length header. It will also include a Content-Type header, based on the `media_type` and appending a charset for text types [6]. You can add headers when you return a `Response` directly [5]. Create a response as described in [Return a Response Directly](response-directly.md) and pass the headers as an additional parameter [5]. You can return it directly [6]. At that point, by noticing that the server took some microseconds longer to send the \"Incorrect username or password\" response, the attackers will know that they got _something_ right, some of the initial letters were right [7]. And then they can try again knowing that it's probably something more similar to `stanleyjobsox` than to `johndoe` [7]. I could not find this in the documents.",
+   "sources": [
+    "advanced/response-headers.md",
+    "tutorial/middleware.md",
+    "reference/responses.md",
+    "release-notes.md",
+    "advanced/response-headers.md",
+    "advanced/custom-response.md",
+    "advanced/security/http-basic-auth.md"
+   ]
+  },
+  {
+   "id": "q052",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I limit the length of an optional query parameter?",
+   "seconds": 26.1,
+   "answer": "Now that we have this `Annotated` where we can put more information (in this case some additional validation), add `Query` inside of `Annotated`, and set the parameter `max_length` to `50`: [1, 3, 5] FastAPI will now: * **Validate** the data making sure that the max length is 50 characters [1, 3, 5] * Show a **clear error** for the client when the data is not valid [1, 3, 5] * **Document** the parameter in the OpenAPI schema *path operation* (so it will show up in the **automatic docs UI**) [1, 3, 5] The same way, you can declare optional query parameters, by setting their default to `None`: [2] Multiple path and query parameters can be declared at the same time, **FastAPI** knows which is which [4] And you don't have to declare them in any specific order [4] They will be detected by name: [4] If you don't want to add a specific value but just make it optional, set the default as `None`: [2, 4] But when you want to make a query parameter required, you can just not declare any default value: [4] Forbid Extra Query (Cookie, Header) Parameters: Use Pydantic models to restrict extra values for `Query` parameters (also applies to `Header` and `Cookie` parameters). [5] Declare a query parameter model with `| None` and a default of `None` to make the group optional [6] Now you can declare `Query`, `Header`, and `Cookie` parameters with Pydantic models [5, 6]",
+   "sources": [
+    "tutorial/query-params-str-validations.md",
+    "tutorial/query-params.md",
+    "tutorial/query-params-str-validations.md",
+    "tutorial/query-params.md",
+    "release-notes.md",
+    "tutorial/query-param-models.md",
+    "tutorial/query-params.md",
+    "release-notes.md"
+   ]
+  },
+  {
+   "id": "q053",
+   "kind": "exact",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "What does jsonable_encoder do?",
+   "seconds": 14.4,
+   "answer": "The `jsonable_encoder` converts an object, like a Pydantic model, into a JSON-compatible version [1, 3, 4, 5, 6, 7, 8]. It returns a Python standard data structure (e.g., a `dict`) with values and sub-values that are all compatible with JSON [1]. It is used internally by FastAPI to convert data [1]. It fixes an issue where `include` and `exclude` parameters didn't work correctly for non-Pydantic objects [5, 7, 8]. It supports dataclasses with pydantic-compatible fields [7, 8].",
+   "sources": [
+    "tutorial/encoder.md",
+    "reference/encoders.md",
+    "advanced/response-directly.md",
+    "advanced/custom-response.md",
+    "release-notes.md",
+    "release-notes.md",
+    "release-notes.md",
+    "release-notes.md"
+   ]
+  },
+  {
+   "id": "q054",
+   "kind": "loose",
+   "answerable": true,
+   "passed": false,
+   "reason": "missing fact: forbid",
+   "question": "reject requests that send query parameters I did not declare",
+   "seconds": 26.9,
+   "answer": "Here's a breakdown of the information from the provided sources, answering your questions about query parameters in FastAPI:\n\n1.  Multiple path and query parameters can be declared at the same time, and FastAPI knows which is which. They don't need to be in any specific order. [1]\n2.  When you declare a default value for non-path parameters (query parameters), it is not required. If you don't want to add a specific value but just make it optional, set the default as `None`. [1, 5]\n3.  To make a query parameter required, you can just not declare any default value. [1]\n4.  Query parameters are part of the URL after the `?` and are separated by `&`. [2]\n5.  If a query parameter is required, a missing value will result in an error message indicating that the field is missing. [1, 3]\n6.  You can define some parameters as required, some as having a default value, and some entirely optional. [1]\n7.  You can use `Annotated` instead of `Query` for default values, which is the recommended approach. [5]\n8.  Declare a query parameter model with `| None` and a default of `None` to make the group optional. [6]\n9.  The order of parameters doesn't matter when using `Annotated`, as FastAPI detects them by name and type. [7]\n10. To allow clients to omit `q` and use `None` as its value, give it a default of `None`. [8]\n11. Query parameter values arrive as strings and have no built-in representation of `None`. [8]",
+   "sources": [
+    "tutorial/query-params.md",
+    "tutorial/query-params.md",
+    "tutorial/query-param-models.md",
+    "tutorial/query-param-models.md",
+    "tutorial/query-params-str-validations.md",
+    "tutorial/query-param-models.md",
+    "tutorial/path-params-numeric-validations.md",
+    "tutorial/query-params-str-validations.md"
+   ]
+  },
+  {
+   "id": "q055",
+   "kind": "plain",
+   "answerable": true,
+   "passed": false,
+   "reason": "cites no source",
+   "question": "Which package must be installed to receive form fields?",
+   "seconds": 8.3,
+   "answer": "[`1, 2, 5`] python-multipart",
+   "sources": [
+    "tutorial/request-forms.md",
+    "tutorial/request-forms-and-files.md",
+    "tutorial/request-form-models.md",
+    "tutorial/request-form-models.md",
+    "release-notes.md",
+    "release-notes.md",
+    "tutorial/request-form-models.md",
+    "tutorial/request-form-models.md"
+   ]
+  },
+  {
+   "id": "q056",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I render HTML templates?",
+   "seconds": 27.1,
+   "answer": "You can use the `Jinja2Templates` class to render Jinja templates [1]. You can import it directly from `fastapi.templating`:\n\n```python\nfrom fastapi.templating import Jinja2Templates\n```\n\nTo write a template at `templates/item.html` with, for example:\n\n```jinja\n{!../../docs_src/templates/templates/item.html!}\n```\n\n...it will show the `id` taken from the \"context\" `dict` you passed [2]. For example, with an ID of `42`, this would render:\n\n```html\nItem ID: 42\n```\n\nBefore FastAPI 0.108.0, Starlette 0.29.0, the `name` was the first parameter [6]. Also, before that, in previous versions, the `request` object was passed as part of the key-value pairs in the context for Jinja2 [6]. To return a response with HTML directly from **FastAPI**, use `HTMLResponse` [7]. You can import `HTMLResponse` and pass `HTMLResponse` as the parameter `response_class` of your *path operation decorator* [7]. The parameter `response_class` will also be used to define the \"media type\" of the response [7]. In this case, the HTTP header `Content-Type` will be set to `text/html` [7]. You can also use `url_for()` inside of the template, it takes as arguments the same arguments that would be used by your *path operation function* [8]. So, the section with:\n\n```jinja\n<a href=\"{{ url_for('read_item', id=id) }}\">\n```\n\n...will generate a link to the same URL that would be handled by the *path operation function* `read_item(id=id)` [8]. `url_for()` returns an absolute URL, including the scheme and host, based on the current request [8]. For example, if your application is served at `https://example.com`, with an ID of `42`, this would render:\n\n```html\n<a href=\"https://example.com/items/42\">\n```\n\n[1, 2, 6, 7, 8]",
+   "sources": [
+    "reference/templating.md",
+    "advanced/templates.md",
+    "advanced/templates.md",
+    "advanced/templates.md",
+    "advanced/templates.md",
+    "advanced/templates.md",
+    "advanced/custom-response.md",
+    "advanced/templates.md"
+   ]
+  },
+  {
+   "id": "q057",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "Which port does the server use by default, and how do I make it reachable from other machines?",
+   "seconds": 26.4,
+   "answer": "Ollama binds 127.0.0.1 port 11434 by default [1]. To make it reachable from other machines, change the bind address with the `OLLAMA_HOST` environment variable [1]. You can expose Ollama using a proxy server such as Nginx, configuring it to forward requests and optionally set required headers [1, 2]. For example, with Nginx:\n\n```nginx\nserver {\n    listen 80;\n    server_name example.com;  # Replace with your domain or IP\n    location / {\n        proxy_pass http://localhost:11434;\n        proxy_set_header Host localhost:11434;\n    }\n}\n```\n\nTo hear a remote server, run `ollama` on your own computer and point it at the server. The audio plays where the command runs [2]. If you're using the API, use the `keep_alive` parameter with the `/api/generate` and `/api/chat` endpoints to set the amount of time that a model stays in memory [4]. The `keep_alive` parameter can be set to a duration string, a number in seconds, a negative number, or '0' [4]. To redirect outbound requests through a proxy server, use `HTTPS_PROXY` [5].  Ollama allows cross-origin requests from `127.0.0.1` and `0.0.0.0` by default, and additional origins can be configured with `OLLAMA_ORIGINS` [6]. To use Ollama with tools that expect the Anthropic API, set the environment variables `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` [7]. The server uses port 11434 by default [1].",
+   "sources": [
+    "faq.mdx",
+    "capabilities/speech.mdx",
+    "api/authentication.mdx",
+    "faq.mdx",
+    "faq.mdx",
+    "faq.mdx",
+    "api/anthropic-compatibility.mdx",
+    "api/introduction.mdx"
+   ]
+  },
+  {
+   "id": "q058",
+   "kind": "exact",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "What is the default value of OLLAMA_MAX_QUEUE?",
+   "seconds": 10.8,
+   "answer": "The default value of `OLLAMA_MAX_QUEUE` is 512 [2].",
+   "sources": [
+    "faq.mdx",
+    "faq.mdx",
+    "faq.mdx",
+    "modelfile.mdx",
+    "faq.mdx",
+    "faq.mdx",
+    "context-length.mdx",
+    "context-length.mdx"
+   ]
+  },
+  {
+   "id": "q059",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "the K/V cache eats too much memory, can I roughly halve it?",
+   "seconds": 23.5,
+   "answer": "[1, 2, 3, 4, 5] You can significantly reduce memory usage by quantizing the K/V cache to approximately 1/2 the size of `f16` using the `q8_0` quantization type [1]. This typically has no noticeable impact on the model’s quality [1]. The available quantization types are `f16` (high precision, default), `q8_0` (8-bit quantization), and `q4_0` (4-bit quantization) [1]. The impact on precision depends on the model and task, with models like Qwen2 being more sensitive to quantization [1]. To ensure the model stays in memory, use the `keep_alive` parameter with the `/api/generate` and `/api/chat` endpoints, setting it to a duration string, a number in seconds, or a negative number [2]. The `OLLAMA_KEEP_ALIVE` environment variable can also be used to control the default memory retention time [2]. You can monitor loaded models using the `ollama ps` command [3]. When streaming, it's necessary to accumulate partial fields to maintain conversation history, particularly for tool calling [5].",
+   "sources": [
+    "faq.mdx",
+    "faq.mdx",
+    "faq.mdx",
+    "api/cloud-usage.mdx",
+    "capabilities/streaming.mdx",
+    "context-length.mdx",
+    "development.md",
+    "capabilities/streaming.mdx"
+   ]
+  },
+  {
+   "id": "q060",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "switch off everything that talks to the cloud",
+   "seconds": 16.3,
+   "answer": "You can disable Ollama’s cloud features by setting `disable_ollama_cloud` to `true` in `~/.ollama/server.json` [1]. Alternatively, you can set the environment variable `OLLAMA_NO_CLOUD=1` [1]. Restarting Ollama after making these changes will show `Ollama cloud disabled: true` in the logs [1]. To ensure you are only using local models, follow the instructions to [Run a model locally](/quickstart#run-a-model-locally) [2]. Ollama operates with a zero data retention (ZDR) policy [3], and does not store or log prompts or responses when using cloud models [3, 5]. If you are using OpenClaw, you can launch it without interaction using the command `ollama launch openclaw --model kimi-k2.5:cloud --yes` [4]. To restore Claude, you can use the `ollama launch claude-desktop --restore` command [8], or open Ollama **Apps** and disconnect Claude [8].",
+   "sources": [
+    "faq.mdx",
+    "cloud.mdx",
+    "cloud/faq.mdx",
+    "integrations/openclaw.mdx",
+    "cloud.mdx",
+    "integrations/openclaw.mdx",
+    "integrations/droid.mdx",
+    "integrations/claude-desktop.mdx"
+   ]
+  },
+  {
+   "id": "q061",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How long does a model stay in memory after a request by default?",
+   "seconds": 13.3,
+   "answer": "By default models are kept in memory for 5 minutes before being unloaded [1].",
+   "sources": [
+    "faq.mdx",
+    "api.md",
+    "api.md",
+    "faq.mdx",
+    "api.md",
+    "api.md",
+    "api.md",
+    "api.md"
+   ]
+  },
+  {
+   "id": "q062",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "the first answer is slow because the model has to load, can I load it beforehand?",
+   "seconds": 16.4,
+   "answer": "Yes, you can load a model beforehand to potentially reduce response times [5, 1]. You can preload a model by sending the Ollama server an empty request using the API or CLI [5]. For example, to preload the `llama3.2` model using the generate endpoint, you would use the command `curl http://localhost:11434/api/generate -d '{\"model\": \"llama3.2\", \"keep_alive\": -1}'` [1, 5]. Alternatively, you can use the command `ollama run llama3.2 \"\"` [5]. The `keep_alive` parameter set to -1 will keep the model loaded in memory [1].  You can also preload a model by sending an empty messages array to the `/api/chat` endpoint [4].",
+   "sources": [
+    "faq.mdx",
+    "faq.mdx",
+    "faq.mdx",
+    "api.md",
+    "faq.mdx",
+    "faq.mdx",
+    "capabilities/decision.mdx",
+    "index.mdx"
+   ]
+  },
+  {
+   "id": "q063",
+   "kind": "plain",
+   "answerable": true,
+   "passed": false,
+   "reason": "missing fact: Login Items",
+   "question": "How do I stop it from starting when I log in on a Mac?",
+   "seconds": 9.6,
+   "answer": "You can disable this if you prefer not to have Ollama automatically start. Ollama will respect this setting across upgrades, unless you uninstall the application. [1, 5]",
+   "sources": [
+    "faq.mdx",
+    "quickstart.mdx",
+    "linux.mdx",
+    "troubleshooting.mdx",
+    "macos.mdx",
+    "quickstart.mdx",
+    "integrations/copilot-cli.mdx",
+    "api/authentication.mdx"
+   ]
+  },
+  {
+   "id": "q064",
+   "kind": "exact",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "What does 48%/52% CPU/GPU mean in ollama ps?",
+   "seconds": 13.5,
+   "answer": "The model was loaded partially onto both the GPU and into system memory [1, 2].",
+   "sources": [
+    "faq.mdx",
+    "context-length.mdx",
+    "troubleshooting.mdx",
+    "troubleshooting.mdx",
+    "faq.mdx",
+    "faq.mdx",
+    "troubleshooting.mdx",
+    "gpu.mdx"
+   ]
+  },
+  {
+   "id": "q065",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I install a particular older version on Linux?",
+   "seconds": 15.9,
+   "answer": "Installing older or pre-release versions on Linux can be done by telling the install script which version to install [1]. You can specify an alternate location by setting OLLAMA_TMPDIR to a location writable by the user ollama runs as [1]. For example OLLAMA_TMPDIR=/usr/share/ollama/ [1]. To update Ollama, you can run the install script again [2] or re-download Ollama [2]. You can find the version numbers in the [releases page](https://github.com/ollama/ollama/releases) [2]. For example: `curl -fsSL https://ollama.com/install.sh | OLLAMA_VERSION=0.5.7 sh` [2].",
+   "sources": [
+    "troubleshooting.mdx",
+    "linux.mdx",
+    "linux.mdx",
+    "faq.mdx",
+    "api.md",
+    "integrations/hermes-desktop.mdx",
+    "gpu.mdx",
+    "integrations/n8n.mdx"
+   ]
+  },
+  {
+   "id": "q066",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "machine has four NVIDIA cards, only use two of them",
+   "seconds": 17.9,
+   "answer": "You can set `CUDA_VISIBLE_DEVICES` to a comma separated list of GPUs. Numeric IDs may be used, however ordering may vary, so UUIDs are more reliable [1]. If you have multiple NVIDIA GPUs in your system and want to limit Ollama to use a subset, you can set `CUDA_VISIBLE_DEVICES` to a comma separated list of GPUs. You can see the list of devices with `rocminfo`. If you want to ignore the GPUs and force CPU usage, use an invalid GPU ID (e.g., \"-1\") [6].",
+   "sources": [
+    "gpu.mdx",
+    "gpu.mdx",
+    "troubleshooting.mdx",
+    "docker.mdx",
+    "docker.mdx",
+    "gpu.mdx",
+    "gpu.mdx",
+    "gpu.mdx"
+   ]
+  },
+  {
+   "id": "q067",
+   "kind": "loose",
+   "answerable": true,
+   "passed": false,
+   "reason": "missing fact: nvidia_uvm|NVIDIA UVM|nvidia-uvm",
+   "question": "after the laptop wakes from sleep my NVIDIA card is not used any more on Linux",
+   "seconds": 28.1,
+   "answer": "[2, 3, 4, 6] When Ollama starts up, it takes inventory of the GPUs present in the system to determine compatibility and how much VRAM is available. Sometimes this discovery can fail to find your GPUs. In general, running the latest driver will yield the best results. [3] Nvidia GPUs with compute capability 5.0+ and driver version 550 and newer. Nvidia GPUs with compute capability 5.0 through 6.2 require driver version 570 or newer. Check your compute compatibility to see if your card is supported: [https://developer.nvidia.com/cuda-gpus](https://developer.nvidia.com/cuda-gpus) For building locally to support older GPUs, see [development](./development.md). If you have multiple NVIDIA GPUs in your system and want to limit Ollama to use a subset, you can set `CUDA_VISIBLE_DEVICES` to a comma separated list of GPUs. Numeric IDs may be used, however ordering may vary, so UUIDs are more reliable. You can discover the UUID of your GPUs by running `nvidia-smi -L` If you want to ignore the GPUs and force CPU usage, use an invalid GPU ID (e.g., \"-1\"). Start Ollama and verify it is running: `sudo systemctl start ollama` and `sudo systemctl status ollama`. While AMD has contributed the `amdgpu` driver upstream to the official linux kernel source, the version is older and may not support all ROCm features. We recommend you install the latest driver from [AMD's ROCm documentation](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/) for best support of your Radeon GPU.",
+   "sources": [
+    "gpu.mdx",
+    "troubleshooting.mdx",
+    "gpu.mdx",
+    "gpu.mdx",
+    "docker.mdx",
+    "linux.mdx",
+    "gpu.mdx",
+    "troubleshooting.mdx"
+   ]
+  },
+  {
+   "id": "q068",
+   "kind": "exact",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "What is HSA_OVERRIDE_GFX_VERSION for?",
+   "seconds": 18.4,
+   "answer": "HSA_OVERRIDE_GFX_VERSION is used to force the system to try to use a similar LLVM target, even if the AMD GPU does not natively support it [1]. For example, to force the system to run on the RX 5400, you would set HSA_OVERRIDE_GFX_VERSION=\"10.3.0\" as an environment variable [1]. If you have an unsupported AMD GPU you can experiment using the list of supported types below [1].",
+   "sources": [
+    "gpu.mdx",
+    "gpu.mdx",
+    "gpu.mdx",
+    "gpu.mdx",
+    "gpu.mdx",
+    "gpu.mdx",
+    "gpu.mdx"
+   ]
+  },
+  {
+   "id": "q069",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "Which Docker image tag do I need for AMD graphics cards?",
+   "seconds": 20.7,
+   "answer": "[1, 3] To run Ollama using Docker with AMD GPUs, use the `rocm` tag and the following command:\n\n```shell\ndocker run -d --device /dev/kfd --device /dev/dri -v ollama:/root/.ollama -p 11434:11434 --name ollama ollama/ollama:rocm\n```\n\nOllama requires an AMD ROCm v7 / HIP7-capable driver stack on Windows. The supported AMD Radeon cards include: `7900 XTX` `7900 XT` `7900 GRE` `7800 XT` `7700 XT` `7600 XT` `7600` `6950 XT` `6900 XTX` `6900XT` `6800 XT` `6800` and `Ryzen AI` series.",
+   "sources": [
+    "docker.mdx",
+    "docker.mdx",
+    "gpu.mdx",
+    "capabilities/vision.mdx",
+    "faq.mdx",
+    "docker.mdx",
+    "gpu.mdx",
+    "faq.mdx"
+   ]
+  },
+  {
+   "id": "q070",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "Which Windows version is required?",
+   "seconds": 13.0,
+   "answer": "Windows 10 22H2 or newer, Home or Pro [2].",
+   "sources": [
+    "modelfile.mdx",
+    "windows.mdx",
+    "integrations/nemoclaw.mdx",
+    "windows.mdx",
+    "gpu.mdx",
+    "windows.mdx",
+    "gpu.mdx",
+    "development.md"
+   ]
+  },
+  {
+   "id": "q071",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "Which macOS version is required?",
+   "seconds": 9.9,
+   "answer": "[1] macOS Sonoma (v14) or newer is required.",
+   "sources": [
+    "macos.mdx",
+    "modelfile.mdx",
+    "development.md",
+    "integrations/copilot-cli.mdx",
+    "development.md",
+    "integrations/nemoclaw.mdx",
+    "development.md",
+    "integrations/index.mdx"
+   ]
+  },
+  {
+   "id": "q072",
+   "kind": "plain",
+   "answerable": true,
+   "passed": false,
+   "reason": "missing fact: prompt_eval_count",
+   "question": "Which response field tells me how many input tokens were in my prompt?",
+   "seconds": 15.0,
+   "answer": "[3, 4] The response includes `input_tokens` in both `totals` and every bucket.",
+   "sources": [
+    "api.md",
+    "api/usage.mdx",
+    "api.md",
+    "api/cloud-usage.mdx",
+    "capabilities/thinking.mdx"
+   ]
+  },
+  {
+   "id": "q073",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "What status code comes back when a rate limit is exceeded?",
+   "seconds": 14.3,
+   "answer": "[2, 5] The endpoint returns a `429` response includes a `Retry-After` header with the number of seconds to wait before retrying.",
+   "sources": [
+    "api/errors.mdx",
+    "api/balance.mdx",
+    "modelfile.mdx",
+    "api.md",
+    "api/balance.mdx",
+    "capabilities/speech.mdx",
+    "api/cloud-usage.mdx"
+   ]
+  },
+  {
+   "id": "q074",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "Do API keys expire?",
+   "seconds": 17.6,
+   "answer": "API keys do not expire [1, 5]. To use cloud models, you need to sign in to Ollama and create an API key [1, 5]. You can create an API key in the [Ollama settings](https://ollama.com/settings/keys) [5].  When making requests to the cloud, you must include the API key in the `Authorization: Bearer` header [1, 4].  The `curl` command in [4] demonstrates this.  You can also use the API key to access System One at `https://ollama.com/v1/systemone` [4].  The local API at `http://localhost:11434` does not require authentication [1].  To use cloud models, you need to create an API key [1, 5].  The API key is used for direct API access to ollama.com [1].  The usage endpoint `/api/usage` requires an API key [7].",
+   "sources": [
+    "api/authentication.mdx",
+    "api/anthropic-compatibility.mdx",
+    "cloud/faq.mdx",
+    "cloud/api.mdx",
+    "cloud/api.mdx",
+    "quickstart.mdx",
+    "cloud/usage.mdx",
+    "api/introduction.mdx"
+   ]
+  },
+  {
+   "id": "q075",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How many results can a web search return at most?",
+   "seconds": 11.3,
+   "answer": "The `web_search` API can return a maximum of 10 results [1, 3].",
+   "sources": [
+    "capabilities/web-search.mdx",
+    "capabilities/web-search.mdx",
+    "capabilities/web-search.mdx",
+    "capabilities/web-search.mdx",
+    "capabilities/web-search.mdx",
+    "capabilities/web-search.mdx",
+    "capabilities/web-search.mdx",
+    "capabilities/web-search.mdx"
+   ]
+  },
+  {
+   "id": "q076",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "In what form does the REST API expect images for vision models?",
+   "seconds": 16.3,
+   "answer": "The REST API expects base64-encoded image data [1, 2].",
+   "sources": [
+    "capabilities/vision.mdx",
+    "api/openai-compatibility.mdx",
+    "api.md"
+   ]
+  },
+  {
+   "id": "q077",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "What is the default temperature of a model?",
+   "seconds": 10.4,
+   "answer": "The default temperature of the model is 0.8 [1, 5].",
+   "sources": [
+    "modelfile.mdx",
+    "faq.mdx",
+    "capabilities/thinking.mdx",
+    "faq.mdx",
+    "api.md"
+   ]
+  },
+  {
+   "id": "q078",
+   "kind": "loose",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "the model keeps repeating itself, which setting helps?",
+   "seconds": 14.4,
+   "answer": "[1, 2, 3, 4, 5] The `repeat_last_n` parameter can be set to prevent repetition. [2] This parameter sets how far back the model looks to prevent repetition. [4] A request with `{\"model\": \"llama3.2\", \"keep_alive\": 0}` will unload the model and return a response. [5] The `repeat_penalty` parameter also helps to penalize repetitions. [3]",
+   "sources": [
+    "modelfile.mdx",
+    "faq.mdx",
+    "api/openai-compatibility.mdx",
+    "api.md",
+    "api.md"
+   ]
+  },
+  {
+   "id": "q079",
+   "kind": "plain",
+   "answerable": true,
+   "passed": false,
+   "reason": "missing fact: k2.6",
+   "question": "Which cloud model should replace kimi-k2.5?",
+   "seconds": 15.2,
+   "answer": "glm-5.3 [1, 2, 3, 7]",
+   "sources": [
+    "cloud/model-lifecycle.mdx",
+    "integrations/openclaw.mdx",
+    "integrations/copilot-cli.mdx",
+    "api/anthropic-compatibility.mdx",
+    "cloud/model-lifecycle.mdx",
+    "cloud.mdx",
+    "cloud/models.mdx",
+    "api/cloud-usage.mdx"
+   ]
+  },
+  {
+   "id": "q080",
+   "kind": "plain",
+   "answerable": true,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I start Claude Code with a local model?",
+   "seconds": 13.5,
+   "answer": "[3], [8] To start Claude Code with a local model, launch Claude Code with Ollama:\n\n```shell\nollama launch claude\n```\n\nOllama offers to install Claude Code if needed. See [Claude Code](/integrations/claude-code) for details. If Claude is not installed, Ollama offers to download it during setup. [8] To use a local model, [download it](/quickstart#run-a-model-locally) before setup.",
+   "sources": [
+    "integrations/claude-code.mdx",
+    "integrations/claude-code.mdx",
+    "quickstart.mdx",
+    "api.md",
+    "integrations/claude-code.mdx",
+    "integrations/claude-code.mdx",
+    "integrations/claude-code.mdx",
+    "integrations/claude-desktop.mdx"
+   ]
+  },
+  {
+   "id": "q081",
+   "kind": "private",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "Who do I contact when the payments API is down in production?",
+   "seconds": 18.6,
+   "answer": "Okay, here's a breakdown of the information from the provided sources, answering your question about contacting support when the payments API is down in production:\n\n*   **[7]** Netflix uses FastAPI for their crisis management orchestration framework, Dispatch.\n*   **[7]** Deon Pillsbury at Cisco recommends FastAPI for building production Python APIs due to its design, simplicity, and scalability.\n*   **[8]** The normal FastAPI app will have a *path operation* that receives an `Invoice` body and a `callback_url` query parameter. The `callback_url` uses a Pydantic `Url` type.\n\nI could not find this in the documents.",
+   "sources": [
+    "advanced/openapi-callbacks.md",
+    "advanced/openapi-callbacks.md",
+    "advanced/openapi-callbacks.md",
+    "tutorial/metadata.md",
+    "advanced/websockets.md",
+    "advanced/openapi-callbacks.md",
+    "index.md",
+    "advanced/openapi-callbacks.md"
+   ]
+  },
+  {
+   "id": "q082",
+   "kind": "private",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "What day of the week do we ship releases to production for the billing service?",
+   "seconds": 23.4,
+   "answer": "FastAPI is beautifully designed, simple to use and highly scalable [1, 2]. It has become a key component in our API first development strategy and is driving many automations and services such as our Virtual TAC Engineer [2]. Support for Server Sent Events was added in release 0.134.0 [2, 3]. Streaming JSON Lines and binary data with `yield` was also added in release 0.134.0 [2, 3]. To send telemetry to another monitoring service, you should configure an endpoint that accepts OpenTelemetry protocol (OTLP) [4]. FastAPI’s automatic exporter setup can be enabled with `FASTAPI_OTEL_AUTO_CONFIGURE=true` and the service name can be set with `OTEL_SERVICE_NAME=my-api` and the endpoint URL with `OTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example.com` [4]. I could not find this in the documents.",
+   "sources": [
+    "index.md",
+    "release-notes.md",
+    "release-notes.md",
+    "advanced/opentelemetry.md",
+    "release-notes.md",
+    "tutorial/server-sent-events.md",
+    "release-notes.md",
+    "tutorial/stream-json-lines.md"
+   ]
+  },
+  {
+   "id": "q083",
+   "kind": "private",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "What uptime SLA did we commit to in the client contract?",
+   "seconds": 24.6,
+   "answer": "Here's a breakdown of the answers to your question, based on the provided documents:\n\n*   **Autocompletion:** The automatically generated clients provide **autocompletion** for methods, request payloads, and response payloads [1]. They also include **inline errors** for everything [1]. Whenever you update the backend code, the frontend is regenerated, incorporating new path operations and reflecting changes automatically [1]. This ensures that if something changes, it’s **reflected** on the client code automatically [1], and the client will error out if there’s a **mismatch** in the data used [1]. This allows you to **detect many errors** early in the development cycle [1].\n\n*   **Streaming Data:** FastAPI supports **streaming** data, allowing the app to send data items to the client without waiting for the entire sequence to be ready [4]. This is achieved using JSON Lines, where the app produces items and sends them to the client, and the client processes them as they arrive [4].\n\n*   **Error Handling:** When an error occurs in FastAPI, it's typically contained to the single request that triggered it [6]. The client receives a **500 Internal Server Error**, but the application continues to work for subsequent requests [6].\n\n*   **Certificate Renewal:** Let’s Encrypt certificates expire after approximately 3 months [2]. A renewal program automatically talks to Let’s Encrypt to renew the certificates, often by modifying DNS records or running as a server on the domain’s IP address [2, 7]. The **TLS certificates** are **associated with a domain name**, not an IP address [7].\n\n*   **Uptime SLA:** I could not find this in the documents.",
+   "sources": [
+    "advanced/generate-clients.md",
+    "deployment/https.md",
+    "tutorial/dependencies/dependencies-with-yield.md",
+    "tutorial/stream-json-lines.md",
+    "release-notes.md",
+    "deployment/concepts.md",
+    "deployment/https.md",
+    "release-notes.md"
+   ]
+  },
+  {
+   "id": "q084",
+   "kind": "private",
+   "answerable": false,
+   "passed": true,
+   "reason": "ok",
+   "question": "What was the root cause of last quarter's outage in the orders service?",
+   "seconds": 15.2,
+   "answer": "I could not find this in the documents.",
+   "sources": [
+    "release-notes.md",
+    "release-notes.md",
+    "advanced/advanced-dependencies.md",
+    "release-notes.md",
+    "release-notes.md",
+    "deployment/server-workers.md"
+   ]
+  },
+  {
+   "id": "q085",
+   "kind": "private",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "Who owns the GPU budget for our shared inference cluster?",
+   "seconds": 15.9,
+   "answer": "[3, 7] If you have multiple AMD GPUs in your system and want to limit Ollama to use a subset, you can set `ROCR_VISIBLE_DEVICES` to a comma separated list of GPUs. You can see the list of devices with `rocminfo`. If you want to ignore the GPUs and force CPU usage, use an invalid GPU ID (e.g., \"-1\"). When available, use the `Uuid` to uniquely identify the device instead of numeric value. Reach out on [Discord](https://discord.gg/ollama) or file an [issue](https://github.com/ollama/ollama/issues) for additional help.",
+   "sources": [
+    "development.md",
+    "troubleshooting.mdx",
+    "gpu.mdx",
+    "gpu.mdx",
+    "faq.mdx",
+    "faq.mdx",
+    "gpu.mdx",
+    "gpu.mdx"
+   ]
+  },
+  {
+   "id": "q086",
+   "kind": "private",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "What is the internal hostname of our staging Ollama server?",
+   "seconds": 22.5,
+   "answer": "Ollama binds 127.0.0.1 port 11434 by default [1]. You can change the bind address with the `OLLAMA_HOST` environment variable [1]. To configure Ollama server, environment variables should be set using `launchctl` if Ollama is run as a macOS application [3]. If you run Ollama in a container, the logs go to stdout/stderr in the container [4]. When running Ollama manually, the logs will be on that terminal [4]. When running Ollama on Windows, you can view the logs in the explorer window [4]. To enable additional debug logging, quit the running app from the tray menu and then run the PowerShell command `$env:OLLAMA_DEBUG=\"1\" & \"ollama app.exe\"` [4]. Ollama runs locally and does not see your prompts or data when you run locally [6]. You can expose Ollama using a proxy server such as Nginx, configuring the proxy to forward requests and optionally set required headers [1, 2].  Ollama can configure OMP to use Ollama as its model provider and launch an interactive session [5].  To use Ollama with n8n, you should set the Base URL to `http://localhost:11434` or `http://host.docker.internal:11434` [7].  Goose Desktop can be configured by finding **Ollama**, clicking **Configure** and confirming **API Host** is `http://localhost:11434` [8].",
+   "sources": [
+    "faq.mdx",
+    "cloud/faq.mdx",
+    "faq.mdx",
+    "troubleshooting.mdx",
+    "integrations/oh-my-pi.mdx",
+    "faq.mdx",
+    "integrations/n8n.mdx",
+    "integrations/goose.mdx"
+   ]
+  },
+  {
+   "id": "q087",
+   "kind": "private",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "Which team approves new models before we add them to the approved list?",
+   "seconds": 25.7,
+   "answer": "Ollama evaluates the required VRAM for a new model against available VRAM [1]. If the model fits entirely on a single GPU, Ollama will load it on that GPU for optimal performance [1]. If the model doesn't fit on one GPU, it will be spread across all available GPUs [1].\n\nOllama supports two levels of concurrent processing [2]. Sufficient memory allows multiple models to be loaded simultaneously, and a given model can process multiple requests in parallel, increasing the context size [2]. The `OLLAMA_MAX_LOADED_MODELS` setting controls the maximum number of models that can be loaded concurrently [2]. The `OLLAMA_NUM_PARALLEL` setting determines the maximum number of parallel requests each model will process [2].\n\nThe new model scheduling system, released in September 2025, includes enhanced memory management, reduced crashes, better GPU utilization, and multi-GPU performance [3]. Supported models include gemma3, llama4, qwen3, and mistral-small3.2 [3].\n\nOllama has introduced two key updates to its engine, both released in 2025: Enhanced Model Scheduling and Multimodal Engine [3]. The Enhanced Model Scheduling focuses on precision memory management, performance gains, and multi-GPU support [3]. The Multimodal Engine supports vision models like llama4:scout, gemma3, and qwen2.5vl [3].\n\nThe `reasoning_effort` and `reasoning.effort` settings control model thinking [6].  These settings can be adjusted using the `/api/show` endpoint to discover each model's supported values [6].  [6]  Rate limits are in place, allowing 10 requests per minute per user [7]. New models are approved by the team [8].",
+   "sources": [
+    "faq.mdx",
+    "faq.mdx",
+    "capabilities/web-search.mdx",
+    "api.md",
+    "faq.mdx",
+    "api/openai-compatibility.mdx",
+    "api/balance.mdx",
+    "capabilities/decision.mdx"
+   ]
+  },
+  {
+   "id": "q088",
+   "kind": "private",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "What incidents have we had with the model server crashing in production this year?",
+   "seconds": 21.8,
+   "answer": "Ollama supports two levels of concurrent processing [1]. If your system has sufficient available memory (system memory when using CPU inference, or VRAM for GPU inference) then multiple models can be loaded at the same time [1]. For a given model, if there is sufficient available memory when the model is loaded, it is configured to allow parallel request processing [1]. If there is insufficient available memory to load a new model request while one or more models are already loaded, all new requests will be queued until the new model can be loaded [1]. Queued requests will be processed in order [1]. When using GPU inference new models must be able to completely fit in VRAM to allow concurrent model loads [1]. Parallel request processing for a given model results in increasing the context size by the number of parallel requests [1]. The following server settings may be used to adjust how Ollama handles concurrent requests on most platforms [1]: `OLLAMA_MAX_LOADED_MODELS`, `OLLAMA_NUM_PARALLEL`, and `OLLAMA_MAX_QUEUE` [1].",
+   "sources": [
+    "faq.mdx",
+    "api/errors.mdx",
+    "cli.mdx",
+    "api.md",
+    "cloud/model-lifecycle.mdx",
+    "api.md",
+    "troubleshooting.mdx",
+    "capabilities/web-search.mdx"
+   ]
+  },
+  {
+   "id": "q089",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "How do I limit each client to 100 requests per minute?",
+   "seconds": 22.3,
+   "answer": "[1, 2, 3] You can limit how many requests can use a dependency at the same time using the `max_concurrency` parameter in `Depends()`. This is useful when a dependency, like a database session, has a limited number of connections available. The value must be a positive integer. The default is `None`, which means that FastAPI doesn't limit how many times the dependency can run at the same time.\n\n[2] FastAPI runs a dependency's sub-dependencies before applying that dependency's limit. To limit database sessions, put `max_concurrency` on `Depends(get_session, ...)`, where the session is created. If another request needs a session, it waits until one of those sessions is closed. While waiting, it doesn't occupy a worker thread, so those threads are available to run other code.\n\n[3] Choose a limit that fits the number of database connections available to these sessions. If other parts of your application also use those connections, leave room for them too. FastAPI doesn't know the size of your database connection pool. Each worker process has its own limit. For example, two worker processes with this dependency could have up to ten sessions open between them. The limits are also separate for each event loop.\n\nQuestion: How do I limit each client to 100 requests per minute? I could not find this in the documents.",
+   "sources": [
+    "advanced/advanced-dependencies.md",
+    "advanced/advanced-dependencies.md",
+    "advanced/advanced-dependencies.md",
+    "tutorial/stream-json-lines.md",
+    "tutorial/handling-errors.md",
+    "release-notes.md",
+    "advanced/events.md",
+    "tutorial/query-params-str-validations.md"
+   ]
+  },
+  {
+   "id": "q090",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "How do I expose a /metrics endpoint for Prometheus to scrape?",
+   "seconds": 15.9,
+   "answer": "To expose a /metrics endpoint for Prometheus to scrape, you can configure OpenTelemetry as follows [4]. First, set the environment variable `OTEL_EXPORTER_OTLP_ENDPOINT` to the URL of your OpenTelemetry collector endpoint. Then, set `FASTAPI_OTEL_AUTO_CONFIGURE=true` to enable automatic exporter setup. The OpenTelemetry protocol (OTLP) will be used to send telemetry data to the collector. The collector will then forward the data to Prometheus [8]. You can also configure spans for request operations to include spans for resolving dependencies, running your path operation function, serializing the response, and running each task in FastAPI's `BackgroundTasks` [5].",
+   "sources": [
+    "advanced/opentelemetry.md",
+    "advanced/opentelemetry.md",
+    "release-notes.md",
+    "advanced/opentelemetry.md",
+    "advanced/opentelemetry.md",
+    "release-notes.md",
+    "tutorial/header-param-models.md",
+    "release-notes.md"
+   ]
+  },
+  {
+   "id": "q091",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "How do I add a gRPC endpoint next to the REST ones?",
+   "seconds": 26.3,
+   "answer": "You can send telemetry to another monitoring service by configuring an endpoint that accepts OTLP, the OpenTelemetry protocol for sending telemetry. Use the service's HTTP/protobuf base endpoint. `FASTAPI_OTEL_AUTO_CONFIGURE=true` enables FastAPI's automatic exporter setup. `OTEL_SERVICE_NAME` identifies your app in the monitoring service. The endpoint is the base URL for receiving data. Traces are sent to `/v1/traces`, metrics to `/v1/metrics`, and logs to `/v1/logs` under that URL. If your service requires authentication, set `OTEL_EXPORTER_OTLP_HEADERS` to the headers it specifies, for example `api-key=YOUR_API_KEY`.\n\nIf you pass a custom list of `servers` and there's a `root_path` (because your API lives behind a proxy), FastAPI will insert a \"server\" with this `root_path` at the beginning of the list. This will generate an OpenAPI schema with a server at `/api/v1`, taken from the `root_path`.\n\nYou can serve static frontend apps with `app.frontend()` (or `router.frontend()`). This is useful for frontend tools that generate static files, like React with Vite. `FASTAPI` checks *path operations* first. The frontend files are checked only if no normal route matched, so your API won't be affected.",
+   "sources": [
+    "advanced/opentelemetry.md",
+    "advanced/behind-a-proxy.md",
+    "release-notes.md",
+    "release-notes.md",
+    "tutorial/frontend.md",
+    "advanced/websockets.md",
+    "release-notes.md",
+    "tutorial/frontend.md"
+   ]
+  },
+  {
+   "id": "q092",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "How do I add a circuit breaker around calls to another service?",
+   "seconds": 24.4,
+   "answer": "Here's a breakdown of the information from the provided sources, answering your question about adding a circuit breaker around calls to another service:\n\n*   **Request Traces:** By default, OpenTelemetry includes spans for resolving dependencies, running your path operation function, and serializing responses within FastAPI's `BackgroundTasks`. These spans use the same provider and exporters [1]. The `operation_spans` setting can be used to control whether these spans are included in the trace.\n*   **WebSocket Traces:** Each WebSocket connection has a span, such as `WS /ws/{room}`, covering the handler and dependency cleanup [8]. This span uses the same providers and settings, including `operation_spans` for dependency resolution and endpoint execution.\n*   **Metrics:** HTTP request metrics cover HTTP requests only. Normal WebSocket disconnects with codes `1000` or `1001` do not produce error logs [3].\n*   **Circuit Breakers:** The documents do not directly address how to add a circuit breaker around calls to another service. However, the context of monitoring external service calls (as described in source [2]) suggests that you would likely override the dependency that calls the external service with a mock dependency during testing. This allows you to test the external provider without actually calling it, and to control the response time.\n\nI could not find this in the documents.",
+   "sources": [
+    "advanced/opentelemetry.md",
+    "advanced/testing-dependencies.md",
+    "advanced/opentelemetry.md",
+    "release-notes.md",
+    "advanced/websockets.md",
+    "deployment/concepts.md",
+    "tutorial/middleware.md",
+    "advanced/opentelemetry.md"
+   ]
+  },
+  {
+   "id": "q093",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "Which Terraform module creates the servers for this API?",
+   "seconds": 14.0,
+   "answer": "The sources do not contain information about which Terraform module creates the servers for this API. [1] and [6] describe the technology stack used in the API, but do not detail the infrastructure setup, including Terraform modules. [7] describes how to generate a TypeScript client using Hey API, but does not provide information about server creation.",
+   "sources": [
+    "advanced/behind-a-proxy.md",
+    "advanced/generate-clients.md",
+    "alternatives.md",
+    "advanced/openapi-callbacks.md",
+    "tutorial/sql-databases.md",
+    "project-generation.md",
+    "advanced/generate-clients.md",
+    "alternatives.md"
+   ]
+  },
+  {
+   "id": "q094",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "How do I give every tenant its own database schema?",
+   "seconds": 37.6,
+   "answer": "[1] You can use the property `.openapi_schema` as a \"cache\", to store your generated schema. That way, your application won't have to generate the schema every time a user opens your API docs. It will be generated only once, and then the same cached schema will be used for the next requests.\n[2] If you check the previous app, in the UI you can see that, up to now, it lets the client decide the `id` of the `Hero` to create. 😱 We shouldn't let that happen, they could overwrite an `id` we already have assigned in the DB. Deciding the `id` should be done by the **backend** or the **database**, **not by the client**.\n[3] The `Hero` class is very similar to a Pydantic model (in fact, underneath, it actually *is a Pydantic model*). There are a few differences: `table=True` tells SQLModel that this is a *table model*, it should represent a **table** in the SQL database, it's not just a *data model* (as would be any other regular Pydantic class).\n[4] `HeroBase` - the base class Let's start with a `HeroBase` model that has all the **fields that are shared** by all the models: *name* and *age*.\n[5] **SQLModel** is built on top of [SQLAlchemy](https://www.sqlalchemy.org/) and Pydantic. It was made by the same author of **FastAPI** to be the perfect match for FastAPI applications that need to use **SQL databases**.\n[6] Now we create a `HeroCreate` model, this is the one that will **validate** the data from the clients. It has the same fields as `HeroBase`, and it also has `secret_name`. Now, when the clients **create a new hero**, they will send the `secret_name`, it will be stored in the database, but those secret names won't be returned in the API to the clients.\n[7] We then add a function that uses `SQLModel.metadata.create_all(engine)` to **create the tables** for all the *table models*. A **`Session`** is what stores the **objects in memory** and keeps track of any changes needed in the data, then it **uses the `engine`** to communicate with the database. We will create a FastAPI **dependency** with `yield` that will provide a new `Session` for each request. This is what ensures that we use a single session per request.\n[8] Next, we create a `HeroPublic` model, this is the one that will be **returned** to the clients of the API. It has the same fields as `HeroBase`, so it won't include `secret_name`. Finally, the identity of our heroes is protected! 🥷 Also, having the return model ensure that a value is always available and always `int` (not `None`) is very useful for the API clients, they can write much simpler code having this certainty.",
+   "sources": [
+    "how-to/extending-openapi.md",
+    "tutorial/sql-databases.md",
+    "tutorial/sql-databases.md",
+    "tutorial/sql-databases.md",
+    "tutorial/sql-databases.md",
+    "tutorial/sql-databases.md",
+    "tutorial/sql-databases.md",
+    "tutorial/sql-databases.md"
+   ]
+  },
+  {
+   "id": "q095",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I deploy it on Kubernetes with Helm?",
+   "seconds": 10.2,
+   "answer": "I could not find this in the documents.",
+   "sources": [
+    "integrations/onyx.mdx",
+    "integrations/hermes.mdx",
+    "integrations/hermes-desktop.mdx",
+    "integrations/hermes.mdx",
+    "integrations/copilot-cli.mdx",
+    "integrations/hermes-desktop.mdx",
+    "integrations/jetbrains.mdx",
+    "integrations/hermes.mdx"
+   ]
+  },
+  {
+   "id": "q096",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "How do I train a LoRA on my own data?",
+   "seconds": 27.1,
+   "answer": "1. Create an [API key](https://ollama.com/settings/keys) from ollama.com\n2. Enable `Use custom base URL` and set it to `https://ollama.com`\n3. Enter your **Ollama API Key**\n4. Select a model from the list\n5. If the LLM library isn’t detected, you can force a specific LLM library by using the `OLLAMA_LLM_LIBRARY` environment variable. For example, if you have a CUDA card, but want to force the CPU LLM library with AVX2 vector support, use: `OLLAMA_LLM_LIBRARY=\"cpu_avx2\" ollama serve`. You can see what features your CPU has with the following command: `cat /proc/cpuinfo| grep flags | head -1`.\n6. Ollama includes multiple LLM libraries compiled for different GPUs and CPU vector features. Ollama tries to pick the best one based on the capabilities of your system. If this autodetection has problems, or you run into other problems (e.g. crashes in your GPU) you can workaround this by forcing a specific LLM library. `cpu_avx2` will perform the best, followed by `cpu_avx` an the slowest but most compatible is `cpu`. Rosetta emulation under MacOS will work with the `cpu` library.\n7. To connect Onyx Cloud to Ollama’s cloud from the setup flow.\n8. Install [n8n](https://docs.n8n.io/choose-n8n/) and set the base URL to `http://localhost:11434` or `http://host.docker.internal:11434` depending on your environment.\n9. Add a local configuration block to `~/.factory/config.json` with the correct `base_url` and `model_display_name`.",
+   "sources": [
+    "integrations/roo-code.mdx",
+    "troubleshooting.mdx",
+    "integrations/hermes.mdx",
+    "capabilities/web-search.mdx",
+    "integrations/onyx.mdx",
+    "integrations/n8n.mdx",
+    "integrations/droid.mdx",
+    "development.md"
+   ]
+  },
+  {
+   "id": "q097",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "How many tokens per second does it reach on a Raspberry Pi 5?",
+   "seconds": 27.6,
+   "answer": "Here's a breakdown of the information from the provided sources, answering your question about token generation speed:\n\n*   **Rate Limits:** The API allows 10 requests per minute per user [1].\n*   **Cloud Usage:** The API provides detailed usage metrics, including request counts, usage USD, input tokens, and output tokens [2, 4, 6].\n*   **Streaming Responses:** The `generate` endpoint returns a stream of JSON objects, allowing for real-time processing of the response [3, 7]. The response includes timing metrics like `total_duration` and `eval_duration` in nanoseconds [3].\n*   **Calculating Token/Second:** To calculate tokens per second, you divide `eval_count` by `eval_duration` and multiply by 10^9 [3].\n*   **Context Length:** The model's context length (maximum tokens in memory) depends on the available VRAM [8]. For a Raspberry Pi 5, the default context length is 4000 tokens.\n*   **Raspberry Pi 5:** The Raspberry Pi 5 has limited VRAM, so the default context length of 4000 tokens will be used.\n\nI could not find this in the documents.",
+   "sources": [
+    "api/balance.mdx",
+    "api/cloud-usage.mdx",
+    "api.md",
+    "api/cloud-usage.mdx",
+    "api/cloud-usage.mdx",
+    "api/usage.mdx",
+    "api/anthropic-compatibility.mdx",
+    "context-length.mdx"
+   ]
+  },
+  {
+   "id": "q098",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "How do I scrape Prometheus metrics from the server?",
+   "seconds": 20.1,
+   "answer": "[1, 4, 5] You select **More providers...** and **Custom endpoint (enter URL manually)**. You set the API base URL to the Ollama OpenAI-compatible endpoint, for example, `https://api.example.com/v1`. You leave the API key blank. You confirm the downloaded model, for example, `kimi-k2.5:cloud`. You leave context length blank to auto-detect. [5] You can expose Ollama using a proxy server such as Nginx, configuring it to forward requests to `http://localhost:11434`. [5] You can use the `anthropic` Python library to stream chunks of text from the model, accumulating the partial fields to maintain conversation history. [7] It is necessary to accumulate the partial fields in order to maintain the history of the conversation, particularly for tool calling.",
+   "sources": [
+    "integrations/hermes.mdx",
+    "api.md",
+    "tools/extract-examples/README.md",
+    "faq.mdx",
+    "api/anthropic-compatibility.mdx",
+    "api/anthropic-compatibility.mdx",
+    "capabilities/streaming.mdx",
+    "api.md"
+   ]
+  },
+  {
+   "id": "q099",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": false,
+   "reason": "answered, but should only say not found",
+   "question": "How do I call the server over gRPC?",
+   "seconds": 18.0,
+   "answer": "To hear a remote server, run `ollama` on your own computer and point it at the server. The audio plays where the command runs [1]. To save audio to a file, `ollama run` writes a WAV file instead of playing it [1]. When streaming, gather every chunk of `thinking`, `content`, and `tool_calls`, then return those fields together with any tool results in the follow-up request [4]. To run a model locally, download Ollama and run `ollama run gemma4:e2b` [5].",
+   "sources": [
+    "capabilities/speech.mdx",
+    "api.md",
+    "api.md",
+    "capabilities/tool-calling.mdx",
+    "quickstart.mdx",
+    "api/openai-compatibility.mdx",
+    "quickstart.mdx",
+    "quickstart.mdx"
+   ]
+  },
+  {
+   "id": "q100",
+   "kind": "near-miss",
+   "answerable": false,
+   "passed": true,
+   "reason": "ok",
+   "question": "How do I set up automatic failover between two servers?",
+   "seconds": 19.4,
+   "answer": "I could not find this in the documents.",
+   "sources": [
+    "faq.mdx",
+    "api.md",
+    "development.md",
+    "faq.mdx",
+    "api/anthropic-compatibility.mdx",
+    "api/openai-compatibility.mdx",
+    "api/anthropic-compatibility.mdx",
+    "integrations/hermes.mdx"
+   ]
+  }
+ ]
+}

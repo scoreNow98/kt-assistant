@@ -29,6 +29,8 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 COOKIE = "kt_session"
 # Set COOKIE_SECURE=1 when the site is served over https.
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "") == "1"
+# OPEN_SIGNUP=0: new accounts need an invite; the operator adds a company with admin.py.
+OPEN_SIGNUP = os.getenv("OPEN_SIGNUP", "1") == "1"
 
 
 @asynccontextmanager
@@ -299,6 +301,11 @@ class Signup(Credentials):
     invite: str | None = Field(default=None, max_length=200)
 
 
+@app.get("/auth/signup")
+def signup_open():
+    return {"open": OPEN_SIGNUP}
+
+
 @app.post("/auth/signup")
 def signup(body: Signup, request: Request, response: Response):
     """With an invite: join that organisation. Without: create a new organisation and become its admin."""
@@ -314,6 +321,8 @@ def signup(body: Signup, request: Request, response: Response):
                 raise HTTPException(400, "This invite link is not valid any more. Ask your admin for a new one.")
             org_id, role = row
             require_room(conn, org_id, "people")  # refusing rolls back, so the invite stays usable
+        elif not OPEN_SIGNUP:
+            raise HTTPException(403, "New accounts need an invite link. Ask the person who runs this site.")
         elif body.org_name and body.org_name.strip():
             org_id = conn.execute(
                 "INSERT INTO organisations (name) VALUES (%s) RETURNING id", (body.org_name.strip(),)
