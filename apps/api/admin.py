@@ -7,7 +7,7 @@ import json
 import sys
 
 from db import admin_db
-from main import PLANS, usage
+from main import PLANS, question_numbers, usage
 
 
 def org_of(conn, email: str) -> int:
@@ -32,6 +32,7 @@ if __name__ == "__main__":
         print(json.dumps(set_plan(*args), indent=2))
     elif command == "usage" and len(args) == 1:
         with admin_db() as conn:
-            print(json.dumps(usage(conn, org_of(conn, args[0])), indent=2))
+            org_id = org_of(conn, args[0])
+            print(json.dumps(usage(conn, org_id) | {"questions_this_month": question_numbers(conn, org_id)}, indent=2))
     else:
         sys.exit(__doc__)

@@ -1,3 +1,5 @@
+from collections import Counter
+
 import rag
 
 
@@ -137,8 +139,8 @@ def test_chat_stream_reads_server_sent_events(monkeypatch):
         "",
         'data: {"choices":[{"delta":{"content":"Use make "}}]}',
         ": keep-alive comment",
-        'data: {"choices":[{"delta":{"content":"restart [1]"}}]}',
-        'data: {"choices":[]}',
+        'data: {"choices":[{"delta":{"content":"restart [1]"}}],"usage":{"prompt_tokens":12,"completion_tokens":3}}',  # some servers count along
+        'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":5}}',
         "data: [DONE]",
     ]
 
@@ -151,11 +153,31 @@ def test_chat_stream_reads_server_sent_events(monkeypatch):
 
     @contextmanager
     def fake_stream(method, url, **kwargs):
-        assert kwargs["json"]["stream"] is True
+        assert kwargs["json"]["stream"] is True and kwargs["json"]["stream_options"] == {"include_usage": True}
         yield Response()
 
     monkeypatch.setattr(rag.httpx, "stream", fake_stream)
-    assert "".join(rag.chat_stream("system", "user")) == "Use make restart [1]"
+    used = Counter()
+    assert "".join(rag.chat_stream("system", "user", used)) == "Use make restart [1]"
+    assert used == {"calls": 1, "reported": 1, "input": 12, "output": 5}
+
+
+def test_rewriting_a_follow_up_counts_its_tokens(monkeypatch):
+    reply = {"choices": [{"message": {"content": "How do I restart it?"}}], "usage": {"prompt_tokens": 80, "completion_tokens": 7}}
+    monkeypatch.setattr(rag, "_post", lambda path, body: reply)
+    used = Counter()
+    assert rag.rewrite("and restart?", [{"question": "q", "answer": "a"}], used) == "How do I restart it?"
+    assert used == {"calls": 1, "reported": 1, "input": 80, "output": 7}
+
+
+def test_tokens_and_cost_are_unknown_rather_than_zero_when_not_reported(monkeypatch):
+    monkeypatch.setattr(rag, "PRICE_INPUT", 0.5)
+    monkeypatch.setattr(rag, "PRICE_OUTPUT", 2.0)
+    assert rag.tokens_and_cost(Counter(calls=1, reported=1, input=1_000_000, output=500_000)) == (1_000_000, 500_000, 1.5)
+    assert rag.tokens_and_cost(Counter(calls=2, reported=1, input=10, output=1)) == (None, None, None)
+    assert rag.tokens_and_cost(Counter()) == (0, 0, 0.0)  # nothing found, so the model was not called
+    monkeypatch.setattr(rag, "PRICE_OUTPUT", None)
+    assert rag.tokens_and_cost(Counter(calls=1, reported=1, input=10, output=1)) == (10, 1, None)
 
 
 def test_keywords_keep_only_word_characters():

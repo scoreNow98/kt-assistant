@@ -5,10 +5,12 @@ import os
 import threading
 import time
 import unicodedata
+from collections import Counter
 from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
+import anyio
 import httpx
 import psycopg
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response, UploadFile
@@ -100,6 +102,22 @@ def take_answer_slot() -> None:
         raise HTTPException(429, "The assistant is busy. Try again in a moment.")
 
 
+class ClosingResponse(StreamingResponse):
+    """Closes its lines as soon as the response ends, also when the person leaves half way. Without this they stay
+    open, holding the answer slot and the model's connection, until Python next collects garbage."""
+
+    def __init__(self, lines, **kwargs):
+        super().__init__(lines, **kwargs)
+        self.lines = lines
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            with anyio.CancelScope(shield=True):
+                await anyio.to_thread.run_sync(self.lines.close)
+
+
 def holding_slot(lines, slot=None):
     """Streams lines and gives the answer slot back when they end, fail, or the client goes away.
 
@@ -116,7 +134,40 @@ def holding_slot(lines, slot=None):
 
     stream = run()
     next(stream)
-    return StreamingResponse(stream, media_type="application/x-ndjson")
+    return ClosingResponse(stream, media_type="application/x-ndjson")
+
+
+# ---------- time, tokens and cost of a question ----------
+
+
+class QuestionRecord:
+    """What one question took. Saved with its answer, and logged as one line of numbers without any text."""
+
+    def __init__(self, workspace_id: int, user_id: int):
+        self.started = time.monotonic()
+        self.used = Counter()  # tokens, filled in by rag
+        self.outcome = "stopped"  # unless it gets to an end: the person left, or closed the page
+        self.numbers = {"workspace": workspace_id, "user": user_id, "model": rag.CHAT_MODEL}
+
+    def ms(self) -> int:
+        return int((time.monotonic() - self.started) * 1000)
+
+    def finish(self) -> dict:
+        """The numbers, with the totals added the first time."""
+        if "total_ms" not in self.numbers:
+            tokens_in, tokens_out, cost = rag.tokens_and_cost(self.used)
+            self.numbers |= {"total_ms": self.ms(), "input_tokens": tokens_in, "output_tokens": tokens_out, "cost_usd": cost}
+        return self.numbers
+
+    def log(self) -> None:
+        log.info("question %s", json.dumps({"outcome": self.outcome} | self.finish()))
+
+    def logged(self, lines):
+        """Passes the lines on, and logs the question however it ends."""
+        try:
+            yield from lines
+        finally:
+            self.log()
 
 
 # ---------- plans and usage ----------
@@ -145,6 +196,27 @@ def usage(conn, org_id: int) -> dict:
         (org_id,),
     ).fetchone()
     return {"plan": plan, "used": {"questions": questions, "documents": documents, "people": people}, "limits": PLANS[plan]}
+
+
+def question_numbers(conn, org_id: int) -> list[dict]:
+    """Speed, tokens and cost of this calendar month's questions: the whole company first (workspace None), then
+    each workspace. Typical is the middle question; 19 of 20 were faster than slow. conn must be admin_db()."""
+    rows = conn.execute(
+        "SELECT w.name, count(*), percentile_cont(0.5) WITHIN GROUP (ORDER BY m.total_ms), "
+        "percentile_cont(0.95) WITHIN GROUP (ORDER BY m.total_ms), percentile_cont(0.5) WITHIN GROUP (ORDER BY m.first_word_ms), "
+        "avg(m.input_tokens), avg(m.output_tokens), avg(m.cost_usd), sum(m.cost_usd) "
+        "FROM messages m JOIN workspaces w ON w.id = m.workspace_id "
+        "WHERE w.org_id = %s AND m.created_at >= date_trunc('month', now()) AND m.total_ms IS NOT NULL "
+        "GROUP BY GROUPING SETS ((), (w.id, w.name)) ORDER BY grouping(w.id) DESC, 2 DESC, w.name",
+        (org_id,),
+    ).fetchall()
+    keys = ("typical_ms", "slow_ms", "first_word_ms", "input_tokens", "output_tokens")
+    return [
+        {"workspace": name, "questions": n}
+        | {k: None if v is None else round(v) for k, v in zip(keys, rest)}
+        | {"cost_each_usd": None if each is None else float(each), "cost_usd": None if total is None else float(total)}
+        for name, n, *rest, each, total in rows
+    ]
 
 
 def require_room(conn, org_id: int, what: str) -> None:
@@ -343,6 +415,12 @@ def revoke_invite(invite_id: int, user: Admin):
 def get_usage(user: Admin):
     with admin_db() as conn:
         return usage(conn, user["org_id"])
+
+
+@app.get("/usage/questions")
+def get_question_numbers(user: Admin):
+    with admin_db() as conn:
+        return question_numbers(conn, user["org_id"])
 
 
 @app.get("/team")
@@ -591,6 +669,7 @@ def ask(workspace_id: int, body: Question, user: User):
 
     Model errors before the first line become a normal 502; after it, an {error} line.
     """
+    record = QuestionRecord(workspace_id, user["id"])
     with user_db(user["session"]) as conn:
         open_workspace(conn, workspace_id)
     with admin_db() as conn:
@@ -598,39 +677,53 @@ def ask(workspace_id: int, body: Question, user: User):
     take_answer_slot()
     try:
         with user_db(user["session"]) as conn:
-            standalone = rag.rewrite(body.question, [t.model_dump() for t in body.history])
+            asked = record.ms()
+            standalone = rag.rewrite(body.question, [t.model_dump() for t in body.history], record.used)
+            rewritten = record.ms()
             sources = rag.fit(rag.search(conn, workspace_id, standalone))
+            record.numbers |= {"rewrite_ms": rewritten - asked, "search_ms": record.ms() - rewritten, "sources": len(sources)}
     except BaseException:
         _answer_slots.release()
+        record.outcome = "failed"
+        record.log()
         raise
 
     def lines():
         yield json.dumps({"searched_for": standalone, "sources": sources}) + "\n"
         answer = ""
         try:
-            for piece in rag.answer_stream(sources, standalone):
+            for piece in rag.answer_stream(sources, standalone, record.used):
+                record.numbers.setdefault("first_word_ms", record.ms())
                 answer += piece
                 yield json.dumps({"delta": piece}) + "\n"
         except httpx.HTTPError as e:
+            record.outcome = "failed"
             log.error("model server call failed: %r", e)
             alert(f"KT Assistant cannot reach the model server at {rag.LLM_BASE_URL}.")
             yield json.dumps({"error": model_down_message()}) + "\n"
             return
         except Exception:  # the response has started, so the error handler cannot turn this into a 500
+            record.outcome = "failed"
             log.exception("answer stream failed")
             alert("KT Assistant: an answer failed while streaming. See the API logs.")
             yield json.dumps({"error": "The answer failed part way. Try again."}) + "\n"
             return
         not_found = rag.is_not_found(answer, sources)
+        record.outcome = "failed"  # until it is saved
         with user_db(user["session"]) as conn:
             message_id = conn.execute(
-                "INSERT INTO messages (workspace_id, user_id, question, searched_for, answer, sources, not_found) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                (workspace_id, user["id"], body.question, standalone, answer, Jsonb(sources), not_found),
+                "INSERT INTO messages (workspace_id, user_id, question, searched_for, answer, sources, not_found, "
+                "first_word_ms, total_ms, input_tokens, output_tokens, cost_usd, chat_model) "
+                "VALUES (%(workspace)s, %(user)s, %(q)s, %(searched)s, %(answer)s, %(sources)s, %(not_found)s, "
+                "%(first_word_ms)s, %(total_ms)s, %(input_tokens)s, %(output_tokens)s, %(cost_usd)s, %(model)s) RETURNING id",
+                {"first_word_ms": None} | record.finish()
+                | {"q": body.question, "searched": standalone, "answer": answer, "sources": Jsonb(sources), "not_found": not_found},
             ).fetchone()[0]
+        record.numbers["message"] = message_id
+        record.outcome = "not_found" if not_found else "answered"
         yield json.dumps({"done": True, "message_id": message_id, "not_found": not_found}) + "\n"
 
-    return holding_slot(lines())
+    return holding_slot(record.logged(lines()))
 
 
 @app.get("/workspaces/{workspace_id}/messages")

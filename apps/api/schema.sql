@@ -110,6 +110,14 @@ ALTER TABLE messages ADD COLUMN IF NOT EXISTS not_found boolean NOT NULL DEFAULT
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS dismissed boolean NOT NULL DEFAULT false;
 -- removed: the person removed it; its text is wiped, the row stays so this month's question count stays right.
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS removed boolean NOT NULL DEFAULT false;
+-- What each question took: milliseconds, tokens and dollars. Empty when not known (older questions, a model server
+-- that does not report tokens, no price set). Kept when a person removes a question: there is no text in them.
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS first_word_ms int;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS total_ms int;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS input_tokens int;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS output_tokens int;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS cost_usd numeric;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS chat_model text;
 UPDATE messages SET not_found = true WHERE NOT not_found AND answer ILIKE '%could not find this in the documents%';
 
 -- The saved "Start here" guide, one per workspace.

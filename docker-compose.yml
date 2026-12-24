@@ -25,6 +25,8 @@ services:
       EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
       CHAT_MODEL: ${CHAT_MODEL:-kt-gemma3}
       MAX_DISTANCE: ${MAX_DISTANCE:-}
+      PRICE_INPUT_PER_MILLION: ${PRICE_INPUT_PER_MILLION:-}
+      PRICE_OUTPUT_PER_MILLION: ${PRICE_OUTPUT_PER_MILLION:-}
     ports:
       - "8000:8000"
     volumes:

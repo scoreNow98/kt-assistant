@@ -5,6 +5,7 @@ import json
 import os
 import re
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 import httpx
@@ -14,6 +15,10 @@ LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://host.docker.internal:11434/v1")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "ollama")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "bge-m3")
 CHAT_MODEL = os.getenv("CHAT_MODEL", "kt-gemma3")
+
+# What the chat model costs, in dollars per million tokens. Unset means unknown, never free; set 0 for a model you run.
+PRICE_INPUT = float(os.environ["PRICE_INPUT_PER_MILLION"]) if os.getenv("PRICE_INPUT_PER_MILLION") else None
+PRICE_OUTPUT = float(os.environ["PRICE_OUTPUT_PER_MILLION"]) if os.getenv("PRICE_OUTPUT_PER_MILLION") else None
 
 SUFFIXES = {".md", ".mdx", ".txt", ".pdf", ".docx"}
 NOT_FOUND = "I could not find this in the documents."
@@ -144,21 +149,47 @@ def _messages(system: str, user: str) -> dict:
     }
 
 
-def chat(system: str, user: str) -> str:
-    return _post("/chat/completions", _messages(system, user))["choices"][0]["message"]["content"].strip()
+def _count(used: Counter, usage: dict) -> None:
+    used.update(reported=1, input=usage["prompt_tokens"], output=usage["completion_tokens"])
 
 
-def chat_stream(system: str, user: str):
-    """Yields the answer in pieces as the model writes it."""
-    body = _messages(system, user) | {"stream": True}
+def tokens_and_cost(used: Counter) -> tuple[int | None, int | None, float | None]:
+    """(tokens read, tokens written, dollars) of the model calls counted in used. None means unknown: the
+    server did not report them for every call (an answer that was cut off, for example), or no price is set.
+
+    shortcut: the search's own embedding call (about 10 tokens) and cached-token discounts are left out."""
+    if used["calls"] != used["reported"]:
+        return None, None, None
+    if PRICE_INPUT is None or PRICE_OUTPUT is None:
+        return used["input"], used["output"], None
+    return used["input"], used["output"], round((used["input"] * PRICE_INPUT + used["output"] * PRICE_OUTPUT) / 1e6, 8)
+
+
+def chat(system: str, user: str, used: Counter) -> str:
+    used["calls"] += 1
+    reply = _post("/chat/completions", _messages(system, user))
+    if reply.get("usage"):
+        _count(used, reply["usage"])
+    return reply["choices"][0]["message"]["content"].strip()
+
+
+def chat_stream(system: str, user: str, used: Counter):
+    """Yields the answer in pieces as the model writes it. Token counts arrive last."""
+    used["calls"] += 1
+    body = _messages(system, user) | {"stream": True, "stream_options": {"include_usage": True}}
     with httpx.stream("POST", f"{LLM_BASE_URL}/chat/completions", json=body, headers=_headers(), timeout=300) as r:
         r.raise_for_status()
+        usage = None
         for line in r.iter_lines():
             if not line.startswith("data: ") or line == "data: [DONE]":
                 continue
-            for choice in json.loads(line[6:]).get("choices") or []:
+            event = json.loads(line[6:])
+            usage = event.get("usage") or usage  # some servers send a running count with every piece: the last one counts
+            for choice in event.get("choices") or []:
                 if piece := (choice.get("delta") or {}).get("content"):
                     yield piece
+        if usage:
+            _count(used, usage)
 
 
 def _vector(v: list[float]) -> str:
@@ -299,7 +330,7 @@ def is_not_found(answer: str, sources: list[dict]) -> bool:
     return not any(n in shown for n in cited_order(answer))
 
 
-def rewrite(question: str, history: list[dict]) -> str:
+def rewrite(question: str, history: list[dict], used: Counter) -> str:
     """Turns a follow-up ("and how do I restart it?") into a question that stands on its own."""
     if not history:
         return question
@@ -309,12 +340,13 @@ def rewrite(question: str, history: list[dict]) -> str:
         "Keep every name and technical term. If it already stands on its own, return it unchanged. "
         "Reply with the question only.",
         f"{convo}\n\nLast question: {question}",
+        used,
     ).strip().strip('"')
     return out if 0 < len(out) <= 500 else question
 
 
-def answer_stream(sources: list[dict], question: str):
-    """Yields the answer in pieces. With no sources, says so without calling the model."""
+def answer_stream(sources: list[dict], question: str, used: Counter | None = None):
+    """Yields the answer in pieces, adding its token counts to used. With no sources, says so without calling the model."""
     if not sources:
         yield NOT_FOUND
         return
@@ -325,4 +357,4 @@ def answer_stream(sources: list[dict], question: str):
         f"If the sources do not contain the answer, reply exactly: {NOT_FOUND}"
     )
     context = "\n\n".join(f"[{s['n']}] {s['document']} > {s['heading']}\n{s['text']}" for s in sources)
-    yield from chat_stream(system, f"{context}\n\nQuestion: {question}")
+    yield from chat_stream(system, f"{context}\n\nQuestion: {question}", Counter() if used is None else used)

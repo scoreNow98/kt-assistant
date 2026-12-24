@@ -1,5 +1,6 @@
 """End-to-end tests through the HTTP API. Need Postgres with pgvector; the models are faked."""
 import json
+import logging
 import os
 import uuid
 
@@ -13,6 +14,7 @@ import auth
 import main
 import rag
 from db import admin_db, user_db
+from test_main import leave_half_way
 
 pytestmark = pytest.mark.skipif("DATABASE_URL" not in os.environ, reason="needs Postgres with pgvector")
 
@@ -45,8 +47,8 @@ def world(monkeypatch):
     """Two companies. Acme has an admin, a member, and workspaces 'bank' and 'shop'. Rival has one admin."""
     monkeypatch.setattr(rag, "embed", fake_embed)
     main._attempts.clear()  # every test client shares one address; rate limits count per test
-    monkeypatch.setattr(rag, "chat", lambda system, user: "unused")
-    monkeypatch.setattr(rag, "chat_stream", lambda system, user: iter(["Use make ", "restart [1]"]))
+    monkeypatch.setattr(rag, "chat", lambda system, user, used: "unused")
+    monkeypatch.setattr(rag, "chat_stream", lambda system, user, used: iter(["Use make ", "restart [1]"]))
     tag = uuid.uuid4().hex[:8]
 
     def client():
@@ -191,7 +193,7 @@ def test_keyword_search_finds_exact_terms(world):
 
 def test_follow_up_question_is_rewritten_before_search(world, monkeypatch):
     seen = []
-    monkeypatch.setattr(rag, "chat", lambda system, user: seen.append(user) or "How do I restart the payment service?")
+    monkeypatch.setattr(rag, "chat", lambda system, user, used: seen.append(user) or "How do I restart the payment service?")
     history = [{"question": "What does the payment service do?", "answer": "It takes payments [1]"}]
     status, lines = ask(world["admin"], world["bank"], "and how do I restart it?", history)
     assert status == 200 and lines[0]["searched_for"] == "How do I restart the payment service?"
@@ -227,7 +229,7 @@ def test_history_and_feedback_are_private(world):
 
 
 def test_model_failure_mid_answer_is_reported_and_not_saved(world, monkeypatch):
-    def broken(system, user):
+    def broken(system, user, used):
         yield "Use make "
         raise httpx.ReadTimeout("model stopped")
 
@@ -251,10 +253,10 @@ def test_gap_report_lists_unanswered_and_unhelpful_questions_without_names(world
     member_id = next(m["id"] for m in admin.get("/team").json() if m["role"] == "member")
     admin.put(f"/workspaces/{bank}/members/{member_id}")
 
-    monkeypatch.setattr(rag, "chat_stream", lambda s, u: iter([rag.NOT_FOUND]))
+    monkeypatch.setattr(rag, "chat_stream", lambda s, u, used: iter([rag.NOT_FOUND]))
     ask(admin, bank, "Who owns the billing database?")
     ask(member, bank, "who owns the billing database?")  # same question, other person, other case
-    monkeypatch.setattr(rag, "chat_stream", lambda s, u: iter(["Use make restart [1]"]))
+    monkeypatch.setattr(rag, "chat_stream", lambda s, u, used: iter(["Use make restart [1]"]))
     _, lines = ask(member, bank, "how do I restart the service?")
     member.put(f"/messages/{lines[-1]['message_id']}/feedback", json={"value": -1})
     ask(admin, bank, "a question that was answered fine")
@@ -290,7 +292,7 @@ def test_guide_is_built_by_admins_and_read_by_members(world):
 
 
 def test_guide_is_not_saved_when_the_model_fails(world, monkeypatch):
-    def broken(system, user):
+    def broken(system, user, used):
         raise httpx.ReadTimeout("model stopped")
         yield
 
@@ -445,7 +447,7 @@ def test_bad_uploads_get_a_clear_400(world):
 
 
 def test_mid_stream_crash_ends_with_an_error_line(world, monkeypatch):
-    def broken(system, user):
+    def broken(system, user, used):
         yield "Use make "
         raise KeyError("choices")
 
@@ -458,7 +460,7 @@ def test_guide_needs_documents_and_orders_reading_by_citation(world, monkeypatch
     admin, bank, shop = world["admin"], world["bank"], world["shop"]
     assert admin.post(f"/workspaces/{shop}/guide").status_code == 400  # empty workspace
     admin.post(f"/workspaces/{bank}/documents", files={"file": ("config.md", b"# Config\nRestart settings live in config.\n")})
-    monkeypatch.setattr(rag, "chat_stream", lambda s, u: iter(["Settings [2]. Restart [1]."]))
+    monkeypatch.setattr(rag, "chat_stream", lambda s, u, used: iter(["Settings [2]. Restart [1]."]))
     lines = [json.loads(line) for line in admin.post(f"/workspaces/{bank}/guide").text.splitlines()]
     sources = {s["n"]: s["document"] for s in lines[0]["section"]["sources"]}
     assert lines[-1]["reading_order"] == [sources[2], sources[1]]
@@ -666,7 +668,7 @@ def test_ask_trims_and_flags_not_found(world, monkeypatch):
     assert isinstance(lines[0]["sources"][0]["distance"], float)
 
     for reply in ("Use make restart.", "Use make restart [7]."):  # no citation; a citation of no source shown
-        monkeypatch.setattr(rag, "chat_stream", lambda s, u, reply=reply: iter([reply]))
+        monkeypatch.setattr(rag, "chat_stream", lambda s, u, used, reply=reply: iter([reply]))
         assert ask(admin, bank, "how do I restart the service?")[1][-1]["not_found"] is True
     history = admin.get(f"/workspaces/{bank}/messages").json()
     assert [m["not_found"] for m in history] == [False, True, True]
@@ -676,7 +678,7 @@ def test_ask_trims_and_flags_not_found(world, monkeypatch):
 def test_relevance_gate_answers_not_found_without_the_model(world, monkeypatch):
     admin, bank = world["admin"], world["bank"]
     calls = []
-    monkeypatch.setattr(rag, "chat_stream", lambda s, u: calls.append(u) or iter(["Use make restart [1]"]))
+    monkeypatch.setattr(rag, "chat_stream", lambda s, u, used: calls.append(u) or iter(["Use make restart [1]"]))
     monkeypatch.setattr(rag, "MAX_DISTANCE", 0.0001)
     _, lines = ask(admin, bank, "restart the payment database")  # shares keywords, but is not close enough
     assert lines[0]["sources"] == [] and lines[-1]["not_found"] is True and calls == []
@@ -728,14 +730,14 @@ def test_people_delete_only_their_own_questions(world):
 def test_gap_closes_after_a_found_answer_and_after_dismiss(world, monkeypatch):
     admin, member, bank = world["admin"], world["member"], world["bank"]
     give_member(world, bank)
-    monkeypatch.setattr(rag, "chat_stream", lambda s, u: iter([rag.NOT_FOUND]))
+    monkeypatch.setattr(rag, "chat_stream", lambda s, u, used: iter([rag.NOT_FOUND]))
     ask(member, bank, "Who owns billing?")
     ask(member, bank, "asdf qwerty")
     gap_questions = lambda: [g["question"] for g in member.get(f"/workspaces/{bank}/gaps").json()]
     assert sorted(gap_questions()) == ["Who owns billing?", "asdf qwerty"]
 
     # Someone hands the answer over; the question is asked again and answered: the gap closes by itself.
-    monkeypatch.setattr(rag, "chat_stream", lambda s, u: iter(["Priya owns it [1]."]))
+    monkeypatch.setattr(rag, "chat_stream", lambda s, u, used: iter(["Priya owns it [1]."]))
     ask(admin, bank, "who owns billing?")
     assert gap_questions() == ["asdf qwerty"]
     # ...but an answer marked not helpful keeps it open.
@@ -751,7 +753,7 @@ def test_gap_closes_after_a_found_answer_and_after_dismiss(world, monkeypatch):
 
 def test_gap_window_is_30_days(world, monkeypatch):
     admin, bank = world["admin"], world["bank"]
-    monkeypatch.setattr(rag, "chat_stream", lambda s, u: iter([rag.NOT_FOUND]))
+    monkeypatch.setattr(rag, "chat_stream", lambda s, u, used: iter([rag.NOT_FOUND]))
     ask(admin, bank, "old question?")
     ask(admin, bank, "recent question?")
     with admin_db() as conn:
@@ -863,7 +865,7 @@ def test_ingest_replace_loads_a_folder_again(world, tmp_path, monkeypatch):
 def test_removed_questions_are_wiped_but_still_counted(world, monkeypatch):
     admin, member, bank = world["admin"], world["member"], world["bank"]
     give_member(world, bank)
-    monkeypatch.setattr(rag, "chat_stream", lambda s, u: iter([rag.NOT_FOUND]))
+    monkeypatch.setattr(rag, "chat_stream", lambda s, u, used: iter([rag.NOT_FOUND]))
     secret = ask(member, bank, "what is the billing password?")[1][-1]["message_id"]
     assert [g["question"] for g in admin.get(f"/workspaces/{bank}/gaps").json()] == ["what is the billing password?"]
     assert admin.get("/usage").json()["used"]["questions"] == 1
@@ -901,3 +903,104 @@ def test_replace_is_allowed_at_the_document_limit(world, monkeypatch):
     assert r.status_code == 200 and r.json()["status"] == "replaced"
     assert upload(admin, bank, "copy.md", b"# Deploy\nRestart with make restart-v2.\n").json()["status"] == "duplicate"
     assert [d["name"] for d in admin.get(f"/workspaces/{bank}/documents").json()] == ["runbook.md"]
+
+
+# ---------- time, tokens and cost of each question ----------
+
+
+def counting_stream(system, user, used):
+    """A model server that reports 2,000 tokens read and 100 written."""
+    used["calls"] += 1
+    yield "Use make "
+    yield "restart [1]"
+    used.update(reported=1, input=2000, output=100)
+
+
+def question_lines(caplog):
+    """The numbers in each "question {...}" log line."""
+    return [json.loads(r.getMessage().removeprefix("question ")) for r in caplog.records if r.getMessage().startswith("question ")]
+
+
+def test_each_question_records_its_time_tokens_and_cost(world, monkeypatch):
+    monkeypatch.setattr(rag, "chat_stream", counting_stream)
+    monkeypatch.setattr(rag, "PRICE_INPUT", 1.0)  # dollars per million tokens
+    monkeypatch.setattr(rag, "PRICE_OUTPUT", 5.0)
+    message_id = ask(world["admin"], world["bank"], "how do I restart the service?")[1][-1]["message_id"]
+    with admin_db() as conn:
+        first, total, tokens_in, tokens_out, cost, model = conn.execute(
+            "SELECT first_word_ms, total_ms, input_tokens, output_tokens, cost_usd, chat_model FROM messages WHERE id = %s", (message_id,)
+        ).fetchone()
+    assert 0 <= first <= total < 60_000
+    assert (tokens_in, tokens_out, model) == (2000, 100, rag.CHAT_MODEL)
+    assert float(cost) == pytest.approx(0.0025)  # 2,000 x $1 + 100 x $5, per million
+
+
+def test_a_question_logs_one_line_of_numbers_and_no_text(world, monkeypatch, caplog):
+    monkeypatch.setattr(rag, "chat_stream", counting_stream)
+    with caplog.at_level(logging.INFO, logger="kt"):
+        message_id = ask(world["admin"], world["bank"], "how do I restart the service?")[1][-1]["message_id"]
+    [line] = question_lines(caplog)
+    assert line["outcome"] == "answered" and line["message"] == message_id and line["workspace"] == world["bank"]
+    assert line["input_tokens"] == 2000 and line["output_tokens"] == 100 and line["sources"] == 1
+    assert 0 <= line["rewrite_ms"] + line["search_ms"] <= line["first_word_ms"] <= line["total_ms"]
+    logged = " ".join(r.getMessage() for r in caplog.records if r.name == "kt")
+    assert "restart" not in logged and "@" not in logged  # no question, answer or email address
+
+
+def test_questions_that_fail_or_are_not_found_are_logged_too(world, monkeypatch, caplog):
+    admin, bank = world["admin"], world["bank"]
+
+    def breaks_part_way(system, user, used):
+        used["calls"] += 1
+        yield "Use make "
+        raise httpx.ReadTimeout("model stopped")
+
+    def no_model(*args, **kwargs):
+        raise httpx.ConnectError("refused")
+
+    with caplog.at_level(logging.INFO, logger="kt"):
+        monkeypatch.setattr(rag, "chat_stream", lambda s, u, used: iter([rag.NOT_FOUND]))
+        ask(admin, bank, "restart?")
+        monkeypatch.setattr(rag, "chat_stream", breaks_part_way)
+        ask(admin, bank, "restart?")
+        monkeypatch.setattr(rag, "search", no_model)
+        assert admin.post(f"/workspaces/{bank}/ask", json={"question": "restart?"}).status_code == 502
+    not_found, part_way, before_start = question_lines(caplog)
+    assert not_found["outcome"] == "not_found"
+    assert part_way["outcome"] == before_start["outcome"] == "failed"
+    assert part_way["input_tokens"] is None and part_way["cost_usd"] is None  # the server never reported them: unknown, not 0
+
+
+def test_an_answer_the_person_leaves_half_way_is_logged_as_stopped(world, monkeypatch, caplog):
+    monkeypatch.setattr(rag, "chat_stream", counting_stream)
+    email = f"lead-{world['tag']}@acme.test"
+    with admin_db() as conn:
+        user_id, org_id = conn.execute("SELECT id, org_id FROM users WHERE email = %s", (email,)).fetchone()
+    user = {"id": user_id, "org_id": org_id, "email": email, "role": "admin", "session": session_of(email)}
+    with caplog.at_level(logging.INFO, logger="kt"):
+        leave_half_way(main.ask(world["bank"], main.Question(question="restart?"), user))
+    [line] = question_lines(caplog)
+    assert line["outcome"] == "stopped" and line["total_ms"] >= line["first_word_ms"]
+    assert line["input_tokens"] is None  # the model reports tokens at the end, which never came
+
+
+def test_admins_see_speed_and_cost_for_the_company_and_each_workspace(world):
+    admin, bank, shop, rival = world["admin"], world["bank"], world["shop"], world["rival"]
+    with admin_db() as conn:
+        lead = conn.execute("SELECT id FROM users WHERE email = %s", (f"lead-{world['tag']}@acme.test",)).fetchone()[0]
+        for workspace, seconds, cost, age in [(bank, s, 0.001, "0 days") for s in range(1, 20)] + [(shop, 100, None, "0 days"), (bank, 900, 9, "40 days")]:
+            conn.execute(
+                "INSERT INTO messages (workspace_id, user_id, question, searched_for, answer, sources, first_word_ms, total_ms, "
+                "input_tokens, output_tokens, cost_usd, created_at) VALUES (%s, %s, 'q', 'q', 'a', '[]', 500, %s, 2000, 100, %s, now() - %s::interval)",
+                (workspace, lead, seconds * 1000, cost, age),
+            )
+        conn.execute("INSERT INTO messages (workspace_id, user_id, question, searched_for, answer, sources) VALUES (%s, %s, 'old', 'old', 'a', '[]')", (bank, lead))
+    company, first, second = admin.get("/usage/questions").json()
+    assert company["workspace"] is None and company["questions"] == 20  # not last month's, nor the one without numbers
+    assert company["typical_ms"] == 10_500 and company["slow_ms"] == 23_050 and company["first_word_ms"] == 500
+    assert company["cost_usd"] == pytest.approx(0.019) and company["cost_each_usd"] == pytest.approx(0.001)
+    assert (first["workspace"], first["questions"], first["input_tokens"], first["output_tokens"]) == ("bank", 19, 2000, 100)
+    assert (second["workspace"], second["questions"], second["cost_usd"]) == ("shop", 1, None)  # no price set: unknown, not free
+    assert world["member"].get("/usage/questions").status_code == 403
+    [nothing] = rival.get("/usage/questions").json()
+    assert nothing["questions"] == 0 and nothing["typical_ms"] is None

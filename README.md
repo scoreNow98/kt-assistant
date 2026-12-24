@@ -146,6 +146,28 @@ scripts/      helper scripts
 
 `eval.py` prints three scores: search by meaning alone, meaning and keywords counting equally (how the app worked at the baseline), and the weighting the app uses now.
 
+## Speed and cost per question
+
+Every question is measured, and the numbers are kept in three places:
+
+- **Log:** one line per question, also when it fails or the person leaves half way. It holds ids and numbers only: never the question, the answer or an email address.
+
+  ```bash
+  docker compose logs api | grep "question {"
+  ```
+
+  ```
+  question {"outcome": "answered", "workspace": 7, "user": 3, "model": "kt-gemma3", "rewrite_ms": 0, "search_ms": 95, "sources": 8, "first_word_ms": 4210, "total_ms": 13480, "input_tokens": 2950, "output_tokens": 310, "cost_usd": 0.00045, "message": 128}
+  ```
+
+  `outcome` is `answered`, `not_found`, `failed` or `stopped` (the person left before the end).
+- **Database:** the same numbers next to the saved answer (`messages`).
+- **App:** admins see this month's typical and slow times and the cost, for the company and for each workspace, under "Team and access". `python admin.py usage <email>` prints the same.
+
+To see costs, set `PRICE_INPUT_PER_MILLION` and `PRICE_OUTPUT_PER_MILLION` in `.env` from your model provider's price page (dollars per million tokens), or `0` for a model you run yourself. Until then the cost is "not known", never shown as free. The price is applied when the question is asked, so a later price change does not alter old costs.
+
+Not counted: the search's own embedding call (about 10 tokens), building a "Start here" guide, and loading documents.
+
 ## Plans and limits
 
 Each company has a plan with a monthly question limit and limits on documents and people (`PLANS` in `apps/api/main.py`; the numbers are placeholders until pricing is set). Admins see usage under "Team and access". Until billing exists, change a company's plan by hand:
@@ -178,7 +200,7 @@ docker compose -f docker-compose.prod.yml exec -T ollama sh -c 'cat > /tmp/Model
 ## Alerts, logs and backups
 
 - **Alerts:** set `ALERT_WEBHOOK_URL` to a Slack, Google Chat or Discord incoming webhook. Server errors and model-server outages are posted there, at most once a minute.
-- **Logs:** `docker compose -f docker-compose.prod.yml logs -f api`
+- **Logs:** `docker compose -f docker-compose.prod.yml logs -f api`. Every question adds one line of numbers (see "Speed and cost per question").
 - **Backups:** `./scripts/backup.sh docker-compose.prod.yml` saves the database to `backups/` and keeps the newest 14. Run it daily with cron (the line is at the top of the script) and copy `backups/` off the server.
 - **Restore:** `./scripts/restore.sh backups/<file>.sql.gz docker-compose.prod.yml` replaces all data with that backup after asking you to confirm.
 

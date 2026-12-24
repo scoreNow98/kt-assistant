@@ -11,6 +11,20 @@ const LIMIT_LABELS: [Limit, string][] = [
   ["people", "People"],
 ];
 
+// The whole company first (workspace: null), then each workspace. null: not known, for example no price set.
+type QuestionNumbers = {
+  workspace: string | null;
+  questions: number;
+  first_word_ms: number | null;
+  typical_ms: number | null;
+  slow_ms: number | null;
+  cost_each_usd: number | null;
+  cost_usd: number | null;
+};
+const seconds = (ms: number | null) => (ms === null ? "–" : `${(ms / 1000).toFixed(1)} s`);
+const dollars = (usd: number | null) =>
+  usd === null ? "not known" : `$${usd >= 1 ? usd.toFixed(2) : usd.toLocaleString("en-US", { maximumSignificantDigits: 2 })}`;
+
 type Member = { id: number; email: string; role: "admin" | "member"; workspace_ids: number[]; you: boolean };
 type Invite = { id: number; role: "admin" | "member"; expires_at: string };
 
@@ -21,6 +35,7 @@ export default function Team({ workspaces }: { workspaces: Workspace[] }) {
   const [link, setLink] = useState("");
   const [copied, setCopied] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [numbers, setNumbers] = useState<QuestionNumbers[]>([]);
   const [rowError, setRowError] = useState<{ id: number; text: string } | null>(null);
   const [invites, setInvites] = useState<Invite[] | null>(null);
   const [inviteError, setInviteError] = useState("");
@@ -43,6 +58,7 @@ export default function Team({ workspaces }: { workspaces: Workspace[] }) {
     load();
     loadInvites();
     api<Usage>("/usage").then(setUsage).catch(() => {});
+    api<QuestionNumbers[]>("/usage/questions").then(setNumbers).catch(() => {});
   }, [load, loadInvites]);
 
   async function changeRole(member: Member, next: "admin" | "member") {
@@ -123,6 +139,41 @@ export default function Team({ workspaces }: { workspaces: Workspace[] }) {
               );
             })}
           </ul>
+        </section>
+      )}
+
+      {numbers.length > 0 && numbers[0].questions > 0 && (
+        <section>
+          <h2>Speed and cost this month</h2>
+          <div className="numbers">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Workspace</th>
+                  <th scope="col">Questions</th>
+                  <th scope="col">First word</th>
+                  <th scope="col">Full answer</th>
+                  <th scope="col">Slow answer</th>
+                  <th scope="col">Cost each</th>
+                  <th scope="col">Total cost</th>
+                </tr>
+              </thead>
+              <tbody>
+                {numbers.map((n, i) => (
+                  <tr key={i}>
+                    <th scope="row">{n.workspace ?? "All workspaces"}</th>
+                    <td>{n.questions}</td>
+                    <td>{seconds(n.first_word_ms)}</td>
+                    <td>{seconds(n.typical_ms)}</td>
+                    <td>{seconds(n.slow_ms)}</td>
+                    <td>{dollars(n.cost_each_usd)}</td>
+                    <td>{dollars(n.cost_usd)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p>First word and full answer are for a typical question. 19 of 20 answers were faster than the slow one.</p>
         </section>
       )}
 
