@@ -22,7 +22,9 @@ flowchart LR
   D[Documents] --> P[("Passages in Postgres<br/>+ pgvector")]
   Q[Question] --> S["Search by meaning<br/>and by keywords"]
   P --> S
-  S --> T[Best 8 passages] --> M[AI model] --> A["Answer with<br/>its sources"]
+  S --> T[Best 8 passages] --> M{"AI model: is the<br/>answer in there?"}
+  M -- yes --> A["Answer with<br/>its sources"]
+  M -- no --> N["Not found"]
 ```
 
 FastAPI and Postgres 17 (pgvector) behind a Next.js web app. The models run locally in Ollama, or on any API that speaks the OpenAI format.
@@ -34,14 +36,15 @@ Measured on a fresh install with a test set of 100 questions about public docume
 | | |
 | --- | --- |
 | Right page found first | 72 of 80 questions |
-| Correct answers, when the documents have one | 62 of 80 |
-| Correctly says "not found", when they do not | 3 of 20 |
-| Typical time for a full answer | 18 s, with the first words after about 9 s |
+| Correct answers, when the documents have one | 65 of 80 |
+| Correctly says "not found", when they do not | 15 of 20 |
+| Typical time for a full answer | 18 s in the test run; 10 to 16 s for single questions |
 
-The weak spot is the small model, not the search. In 17 of the 18 answers it got wrong it had been given the right page, and when the documents have no answer it usually writes something anyway. How this is measured, and what was tried: [docs/evaluation.md](docs/evaluation.md).
+The weak spot is the small model, not the search: in 14 of the 15 answerable questions it got wrong, it had been given the right page. How this is measured, and what was tried: [docs/evaluation.md](docs/evaluation.md).
 
 ## Decisions worth knowing
 
+- **Decide first, then write.** The model must say YES or NO to "is the answer in these passages?" before it may write. That took correct "not found" answers from 3 to 15 of 20, and the total from 65 to 80 of 100. Moving the same rule around inside one prompt did not help.
 - **No reranker.** I tested two. Neither put the right page first more often than changing how much keywords count, which is free. One made it worse (64 of 80).
 - **Logs hold numbers, never text.** Each question logs its time, tokens and cost, but not the question or the answer, because clients type private things.
 - **Unknown is not zero.** If the price of a model is not set, the cost shows as "not known", not $0.

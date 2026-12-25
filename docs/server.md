@@ -64,8 +64,10 @@ Every question is measured, and the numbers are kept in three places:
   ```
 
   ```
-  question {"outcome": "answered", "workspace": 7, "user": 3, "model": "kt-gemma3", "rewrite_ms": 0, "search_ms": 95, "sources": 8, "first_word_ms": 4210, "total_ms": 13480, "input_tokens": 2950, "output_tokens": 310, "cost_usd": 0.00045, "message": 128}
+  question {"outcome": "answered", "workspace": 7, "user": 3, "model": "kt-gemma3", "rewrite_ms": 0, "search_ms": 95, "sources": 8, "first_word_ms": 10397, "total_ms": 14233, "input_tokens": 5231, "output_tokens": 135, "cost_usd": 0.0, "message": 128}
   ```
+
+  `input_tokens` counts the sources twice: the model reads them to decide whether they hold the answer, and again to write it. A model in Ollama reuses its first reading, so the check takes about 0.3 seconds. A hosted model may bill both.
 
   `outcome` is `answered`, `not_found`, `failed` or `stopped` (the person left before the end).
 - **Database:** the same numbers next to the saved answer (`messages`).

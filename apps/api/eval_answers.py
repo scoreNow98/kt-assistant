@@ -1,10 +1,11 @@
 """Answer check: asks the 100 questions through the real pipeline (search, fit, answer) and marks each answer.
 
-    python eval_answers.py <admin email> [--save NAME] [--every N]
+    python eval_answers.py <admin email> [--save NAME] [--every N] [--practice]
     python eval_answers.py <admin email> --rescore NAME
 
 --save NAME  writes every answer and mark to eval_results/NAME.json as it goes, to compare versions
 --every N    asks only every Nth question, for a quick look (not a score to quote)
+--practice   asks the 56 practice questions instead: try a new prompt on these, then run the 100 once
 --rescore    marks the saved answers of NAME again after a correction to eval_questions.json; asks the
              model only questions that were reworded or, after an interrupted run, never asked
 
@@ -85,8 +86,8 @@ def mark(q: dict, asked: dict) -> dict:
     return {"id": q["id"], "kind": q["kind"], "answerable": bool(q["expect"]), "passed": passed, "reason": reason} | asked
 
 
-def main(email: str, save: str | None, every: int, rescore: str | None) -> None:
-    about, saved = {"chat_model": rag.CHAT_MODEL, "embed_model": rag.EMBED_MODEL, "every": every}, {}
+def main(email: str, save: str | None, every: int, rescore: str | None, practice: bool) -> None:
+    about, saved = {"chat_model": rag.CHAT_MODEL, "embed_model": rag.EMBED_MODEL, "every": every, "practice": practice}, {}
     if rescore:
         about = json.loads((RESULTS / f"{rescore}.json").read_text())
         saved = {r["question"]: r for r in about.pop("results")}
@@ -95,7 +96,7 @@ def main(email: str, save: str | None, every: int, rescore: str | None) -> None:
     results, name = [], save or rescore
     with admin_db() as conn:
         ids = workspace_ids(conn, email)
-        for q in load_questions()[:: about["every"]]:
+        for q in load_questions(about.get("practice", False))[:: about["every"]]:
             if old := saved.get(q["question"]):
                 results.append(mark(q, {k: old[k] for k in ("question", "seconds", "answer", "sources")}))
             else:
@@ -114,5 +115,6 @@ if __name__ == "__main__":
     parser.add_argument("--save", metavar="NAME")
     parser.add_argument("--every", type=int, default=1, metavar="N")
     parser.add_argument("--rescore", metavar="NAME")
+    parser.add_argument("--practice", action="store_true")
     args = parser.parse_args()
-    main(args.email, args.save, args.every, args.rescore)
+    main(args.email, args.save, args.every, args.rescore, args.practice)

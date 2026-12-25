@@ -48,7 +48,7 @@ def world(monkeypatch):
     """Two companies. Acme has an admin, a member, and workspaces 'bank' and 'shop'. Rival has one admin."""
     monkeypatch.setattr(rag, "embed", fake_embed)
     main._attempts.clear()  # every test client shares one address; rate limits count per test
-    monkeypatch.setattr(rag, "chat", lambda system, user, used: "unused")
+    monkeypatch.setattr(rag, "chat", lambda system, user, used, max_tokens=None: "YES")  # the sources hold the answer
     monkeypatch.setattr(rag, "chat_stream", lambda system, user, used: iter(["Use make ", "restart [1]"]))
     tag = uuid.uuid4().hex[:8]
 
@@ -194,7 +194,14 @@ def test_keyword_search_finds_exact_terms(world):
 
 def test_follow_up_question_is_rewritten_before_search(world, monkeypatch):
     seen = []
-    monkeypatch.setattr(rag, "chat", lambda system, user, used: seen.append(user) or "How do I restart the payment service?")
+
+    def chat(system, user, used, max_tokens=None):
+        if "Last question:" not in user:
+            return "YES"  # the check whether the sources hold the answer
+        seen.append(user)
+        return "How do I restart the payment service?"
+
+    monkeypatch.setattr(rag, "chat", chat)
     history = [{"question": "What does the payment service do?", "answer": "It takes payments [1]"}]
     status, lines = ask(world["admin"], world["bank"], "and how do I restart it?", history)
     assert status == 200 and lines[0]["searched_for"] == "How do I restart the payment service?"
@@ -674,6 +681,15 @@ def test_ask_trims_and_flags_not_found(world, monkeypatch):
     history = admin.get(f"/workspaces/{bank}/messages").json()
     assert [m["not_found"] for m in history] == [False, True, True]
     assert history[0]["question"] == "how do I restart the service?" and history[0]["created_at"].startswith("20")
+
+
+def test_a_question_the_sources_do_not_answer_gets_only_not_found(world, monkeypatch):
+    admin, bank = world["admin"], world["bank"]
+    monkeypatch.setattr(rag, "chat", lambda system, user, used, max_tokens=None: "NO")
+    status, lines = ask(admin, bank, "Who owns the billing database?")
+    assert status == 200 and lines[0]["sources"] and lines[-1]["not_found"] is True
+    assert "".join(line.get("delta", "") for line in lines) == rag.NOT_FOUND
+    assert [g["question"] for g in admin.get(f"/workspaces/{bank}/gaps").json()] == ["Who owns the billing database?"]
 
 
 def test_relevance_gate_answers_not_found_without_the_model(world, monkeypatch):

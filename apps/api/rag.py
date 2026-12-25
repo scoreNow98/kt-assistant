@@ -22,6 +22,8 @@ PRICE_OUTPUT = float(os.environ["PRICE_OUTPUT_PER_MILLION"]) if os.getenv("PRICE
 
 SUFFIXES = {".md", ".mdx", ".txt", ".pdf", ".docx"}
 NOT_FOUND = "I could not find this in the documents."
+CHECK = "Do the sources above contain the answer to this question? Reply with one word: YES or NO."
+LENGTH = "Answer in at most five sentences."  # with no place to stop, a small model may repeat itself for minutes
 CITED = re.compile(r"\[(?:Sources? )?(\d+(?:\s*,\s*\d+)*)\]")  # [1], [1, 3], [Source 1]
 MAX_CHUNKS_PER_DOCUMENT = 2000
 # What the model reads per question. Ollama's default context on most machines is about 4k tokens;
@@ -168,12 +170,12 @@ def tokens_and_cost(used: Counter) -> tuple[int | None, int | None, float | None
     return used["input"], used["output"], round((used["input"] * PRICE_INPUT + used["output"] * PRICE_OUTPUT) / 1e6, 8)
 
 
-def chat(system: str, user: str, used: Counter) -> str:
+def chat(system: str, user: str, used: Counter, max_tokens: int | None = None) -> str:
     used["calls"] += 1
-    reply = _post("/chat/completions", _messages(system, user))
+    reply = _post("/chat/completions", _messages(system, user) | ({"max_tokens": max_tokens} if max_tokens else {}))
     if reply.get("usage"):
         _count(used, reply["usage"])
-    return reply["choices"][0]["message"]["content"].strip()
+    return (reply["choices"][0]["message"]["content"] or "").strip()
 
 
 def chat_stream(system: str, user: str, used: Counter):
@@ -349,15 +351,25 @@ def rewrite(question: str, history: list[dict], used: Counter) -> str:
 
 
 def answer_stream(sources: list[dict], question: str, used: Counter | None = None):
-    """Yields the answer in pieces, adding its token counts to used. With no sources, says so without calling the model."""
+    """Yields the answer in pieces, adding its token counts to used. Yields only NOT_FOUND when there are no
+    sources, or when the model says they do not hold the answer.
+
+    The model is asked that first, on its own. Told to do both at once, a small model starts writing and says
+    only at the end, if at all, that it found nothing; by then the reader has seen a wrong answer. The check
+    begins with the same text as the answer, so a local model reads the sources only once.
+    """
     if not sources:
         yield NOT_FOUND
         return
+    used = Counter() if used is None else used
     system = (
         "You answer questions for a software team using only the numbered sources below. "
         "Put the source number right after each sentence it supports, like this [1], or [1, 2] for two. "
-        "Never list source numbers at the start of the answer. "
-        f"If the sources do not contain the answer, reply exactly: {NOT_FOUND}"
+        "Never list source numbers at the start of the answer."
     )
     context = "\n\n".join(f"[{s['n']}] {s['document']} > {s['heading']}\n{s['text']}" for s in sources)
-    yield from chat_stream(system, f"{context}\n\nQuestion: {question}", Counter() if used is None else used)
+    asked = f"{context}\n\nQuestion: {question}"
+    if re.match(r"\W*no\b", chat(system, f"{asked}\n\n{CHECK}", used, max_tokens=3), re.I):
+        yield NOT_FOUND
+        return
+    yield from chat_stream(system, f"{asked}\n\n{LENGTH}", used)

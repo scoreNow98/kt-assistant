@@ -19,8 +19,9 @@ from db import admin_db
 TOP = (1, 3, 8)
 
 
-def load_questions() -> list[dict]:
-    return json.loads(Path(__file__).with_name("eval_questions.json").read_text())
+def load_questions(practice: bool = False) -> list[dict]:
+    """The 100 test questions, or the 56 to tune on, so the test set stays unseen until the end."""
+    return json.loads(Path(__file__).with_name("eval_practice.json" if practice else "eval_questions.json").read_text())
 
 
 def has_fact(text: str, fact: str) -> bool:

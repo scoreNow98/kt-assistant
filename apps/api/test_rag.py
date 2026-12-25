@@ -91,6 +91,15 @@ def test_eval_questions_are_100_and_well_formed():
         assert q["expect"] is None or (q["expect"] and q["facts"]), q["id"]
 
 
+def test_practice_questions_are_not_in_the_test_set():
+    """Prompts are tuned on the practice questions. If one were in the test set too, the score would flatter the app."""
+    from eval import load_questions
+
+    test, practice = load_questions(), load_questions(practice=True)
+    assert len({q["question"].lower() for q in practice}) == len(practice) == 56
+    assert not {q["question"].lower() for q in test} & {q["question"].lower() for q in practice}
+
+
 def test_eval_facts_are_in_the_expected_pages():
     """Guards the answer key itself: a fact the page does not contain could never be answered from it."""
     from pathlib import Path
@@ -103,7 +112,7 @@ def test_eval_facts_are_in_the_expected_pages():
     root = next((p / "sample-data" for p in here.parents if (p / "sample-data" / "client-a").exists()), None)
     if root is None:
         pytest.skip("sample data not downloaded")
-    for q in load_questions():
+    for q in load_questions() + load_questions(practice=True):
         for page in q["expect"] or []:
             text = (root / q["workspace"] / page).read_text()
             assert all(has_fact(text, fact) for fact in q["facts"]), (q["id"], page)
@@ -160,6 +169,50 @@ def test_chat_stream_reads_server_sent_events(monkeypatch):
     used = Counter()
     assert "".join(rag.chat_stream("system", "user", used)) == "Use make restart [1]"
     assert used == {"calls": 1, "reported": 1, "input": 12, "output": 5}
+
+
+def source(n=1):
+    return {"n": n, "document": "runbook.md", "heading": "Deploy", "text": "Restart with make restart."}
+
+
+def test_the_model_decides_whether_the_sources_hold_the_answer_before_it_writes(monkeypatch):
+    asked = []
+    monkeypatch.setattr(rag, "chat_stream", lambda system, user, used: asked.append("answer") or iter(["Use make restart [1]"]))
+    for reply in ("NO", "No.", "**NO**"):
+        monkeypatch.setattr(rag, "chat", lambda system, user, used, max_tokens=None, reply=reply: asked.append(user) or reply)
+        assert "".join(rag.answer_stream([source()], "Who owns billing?")) == rag.NOT_FOUND
+    assert len(asked) == 3 and "answer" not in asked  # one check each time, and no answer was asked for
+    assert "Restart with make restart." in asked[0] and "Who owns billing?" in asked[0]
+
+
+def test_an_answer_is_written_unless_the_check_says_no(monkeypatch):
+    prompts = []
+    monkeypatch.setattr(rag, "chat_stream", lambda system, user, used: prompts.append((system, user)) or iter(["Use make ", "restart [1]"]))
+    for reply in ("YES", "Yes.", "", "Normally you", "Note that"):  # only a clear NO may hide an answer
+        monkeypatch.setattr(rag, "chat", lambda system, user, used, max_tokens=None, reply=reply: prompts.append((system, user)) or reply)
+        assert "".join(rag.answer_stream([source()], "How do I restart?")) == "Use make restart [1]"
+    (check_system, check), (system, user) = prompts[:2]
+    start = user[: user.index("How do I restart?") + len("How do I restart?")]
+    assert check_system == system and check.startswith(start)  # so a local model reads the sources only once
+    assert rag.NOT_FOUND not in system + user  # told about it here, small models add it to good answers
+    assert "at most five sentences" in user[len(start) :]  # without a limit, one answer repeated itself for minutes
+
+
+def test_a_check_without_text_does_not_stop_the_answer(monkeypatch):
+    """A model that thinks first can spend the check's few tokens on that and send no text at all."""
+    monkeypatch.setattr(rag, "_post", lambda path, body: {"choices": [{"message": {"content": None}}]})
+    monkeypatch.setattr(rag, "chat_stream", lambda system, user, used: iter(["Use make restart [1]"]))
+    assert "".join(rag.answer_stream([source()], "How do I restart?")) == "Use make restart [1]"
+
+
+def test_the_check_is_short_and_counted_in_tokens_and_cost(monkeypatch):
+    reply = {"choices": [{"message": {"content": "NO"}}], "usage": {"prompt_tokens": 2000, "completion_tokens": 2}}
+    sent = []
+    monkeypatch.setattr(rag, "_post", lambda path, body: sent.append(body) or reply)
+    used = Counter()
+    assert "".join(rag.answer_stream([source()], "Who owns billing?", used)) == rag.NOT_FOUND
+    assert used == {"calls": 1, "reported": 1, "input": 2000, "output": 2}
+    assert sent[0]["max_tokens"] <= 5  # else a small model may write a whole answer here, and then again
 
 
 def test_rewriting_a_follow_up_counts_its_tokens(monkeypatch):

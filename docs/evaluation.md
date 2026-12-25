@@ -5,6 +5,7 @@
 ```bash
 docker compose exec api python eval.py you@example.com   # does search find the right page? (seconds)
 docker compose exec api python eval_answers.py you@example.com --every 20   # quick look at five answers
+docker compose exec api python eval_answers.py you@example.com --practice   # the 56 practice questions, to try a change on (about 15 minutes)
 docker compose exec api python eval_answers.py you@example.com --save my-run   # all 100 answers (about 30 minutes on an M4)
 ```
 
@@ -12,26 +13,61 @@ docker compose exec api python eval_answers.py you@example.com --save my-run   #
 
 ## The test set
 
+Try a change on the 56 practice questions first (`--practice`, from `apps/api/eval_practice.json`): 32 the documents answer and 24 they do not. None of them is in the test set, so the 100 test questions stay a fair test.
+
 The test set is 100 questions about the public sample documents (`apps/api/eval_questions.json`): 80 the documents answer and 20 they do not. An answer to one of the 80 passes when it contains every expected fact, cites an expected page and cites only sources it was given. For the other 20 the only right answer is "not found", with nothing else claimed. A test checks that every expected fact really is in its page.
 
 ## Score on a fresh install
 
-24 December 2026, the production version with `gemma3:4b` and `bge-m3` on a Mac with an M4 (`apps/api/eval_results/stage5-fresh-install.json`):
+25 December 2026, the production version with `gemma3:4b` and `bge-m3` on a MacBook Air with an M4. "Before" is the day before, when one prompt both decided and wrote:
 
-| Check | Score |
-| --- | --- |
-| Search: right page in the top 8 | 79 of 80 |
-| Search: right page first | 72 of 80 |
-| Answers: questions the documents answer | 62 of 80 |
-| Answers: "not found" when it should be | 3 of 20 |
-| **All answers** | **65 of 100** |
-| Time for a full answer | 18 s typical; the slowest 1 in 20 take 36 s or more |
+| Check | Before | Now |
+| --- | --- | --- |
+| Search: right page in the top 8 | 79 of 80 | 79 of 80 |
+| Search: right page first | 72 of 80 | 72 of 80 |
+| Answers: questions the documents answer | 62 of 80 | 65 of 80 |
+| Answers: "not found" when it should be | 3 of 20 | **15 of 20** |
+| **All answers** | **65 of 100** | **80 of 100** |
+| Time for a full answer, typical | 18 s | 18 s |
+| Slowest 1 in 20 | 36 s or more | 30 s or more |
 
-In 17 of the 18 answerable questions it got wrong, the model had been given the right page. When the documents have no answer it usually writes about something related; in 6 of those 17 failures it does add "I could not find this in the documents", but only at the end.
+The answers are in `apps/api/eval_results/`: `stage5-fresh-install.json` (before) and `check-first.json` (now).
 
-This is lower than the experiments below, which gave 74 and 73. They used documents loaded on 15 November, the day before the app started joining very short sections to the next one. Between the last experiment and this run, 11 questions went from wrong to right and 19 from right to wrong. If both versions were equally good, a gap that big would still turn up about 1 time in 5, so the new splitting is a likely cause but not a proven one.
+23 questions went from wrong to right and 8 from right to wrong. If both versions were equally good, a gap that big would turn up about 1 time in 100. The gain is in "not found" (12 gained, none lost); for questions with an answer, 65 against 62 is no measurable change.
 
-Compare the experiments below with each other, not with this table. Their main result holds on a fresh install too: the right page comes first for 72 questions with the current keyword weight, 67 when keywords count as much as meaning, and 70 without keywords.
+What still goes wrong:
+
+- Of the 80 questions with an answer, 15 fail: 5 are turned away as "not found", 5 miss a key fact, 4 cite no source and 1 cites the wrong page. In 14 of the 15 the model had been given the right page.
+- Of the 20 without an answer, 5 still get one, about something related. Four of these ask about the client's own people and events, the harder kind (4 of 8 right, against 11 of 12 for the rest).
+
+The test asks 100 questions without a break, which probably slows down a laptop without a fan. Seven single questions in the app took 10 to 16 s, with the first words after 7 to 12 s.
+
+## Decide first, then write
+
+One prompt used to ask for two things at once: answer the question, or reply "I could not find this in the documents". The small model started writing and remembered the second part at the end, or never. It even added that sentence to five answers that were otherwise right.
+
+Now it is first asked "Do the sources above contain the answer to this question? Reply with one word: YES or NO", and may write only if it does not say NO. The wording was chosen on the practice questions, and the 100 test questions were then run once:
+
+| Asked on the practice questions | Rightly said no, of 24 | Wrongly said no, of 32 |
+| --- | --- | --- |
+| **Do the sources contain the answer to this question?** | **17** | 1 |
+| ...the information asked for? | 11 | 0 |
+| ...the information asked for? Text about a similar topic does not count | 10 | 0 |
+| Is there enough to answer, or are they only about something related? | 9 | 0 |
+| Do they answer exactly this, or are they only about something similar? | 6 | 0 |
+| Say in one sentence what is there or missing, then FOUND or MISSING | 1 | 0 |
+
+- **Moving the rule was not enough.** In a single prompt, with the rule below the sources and next to the question, the model said "not found" for 3 of 24. Splitting the job is what helped.
+- **Stricter wording did worse, not better.** Only measuring showed that.
+- **It had a side effect.** Without the old rule, one practice answer had no place to stop and repeated a sentence for almost three minutes. "Answer in at most five sentences" fixed that; the slowest of the 100 answers took 42 s.
+
+The check starts with the same text as the answer, so a local model reads the sources once and the check itself takes about 0.3 s. A hosted model may bill both readings.
+
+## Why the older scores are higher than 65
+
+The 65 is lower than the experiments below, which gave 74 and 73. They used documents loaded on 15 November, the day before the app started joining very short sections to the next one. Between the last experiment and the run that gave 65, 11 questions went from wrong to right and 19 from right to wrong. If both versions were equally good, a gap that big would still turn up about 1 time in 5, so the new splitting is a likely cause but not a proven one.
+
+Compare the experiments below with each other, not with the table above. Their main result holds on a fresh install too: the right page comes first for 72 questions with the current keyword weight, 67 when keywords count as much as meaning, and 70 without keywords.
 
 ## Baseline
 
@@ -71,7 +107,7 @@ No. All 100 questions again (`apps/api/eval_results/stage2-weighted.json`):
 | "Not found" when it should be | 6 of 20 | 8 of 20 |
 | **All** | **74 of 100** | **73 of 100** |
 
-11 questions went from wrong to right and 12 from right to wrong, which is no measurable change. In 12 of the 15 answerable questions it still gets wrong, the model was given the right page. Six of the 15 are answers with citations that then say "I could not find this in the documents". The next improvement has to come from the answer step, not from search.
+11 questions went from wrong to right and 12 from right to wrong, which is no measurable change. In 12 of the 15 answerable questions it still gets wrong, the model was given the right page. Six of the 15 are answers with citations that then say "I could not find this in the documents". So the next improvement had to come from the answer step, not from search: see [Decide first, then write](#decide-first-then-write).
 
 ## Comparing versions
 
