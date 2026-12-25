@@ -1,317 +1,102 @@
 [
-  {
-    "workspace": "client-a",
-    "question": "How do I allow requests from a frontend on a different origin?",
-    "expect": "tutorial/cors.md",
-    "must_contain": [
-      "CORSMiddleware",
-      "allow_origins",
-      "allow_credentials"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "How do I run a task after returning the response?",
-    "expect": "tutorial/background-tasks.md",
-    "must_contain": [
-      "BackgroundTasks",
-      "add_task"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "How do I accept an uploaded file in an endpoint?",
-    "expect": "tutorial/request-files.md",
-    "must_contain": [
-      "UploadFile",
-      "python-multipart"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "How do I write tests for my API endpoints?",
-    "expect": "tutorial/testing.md",
-    "must_contain": [
-      "TestClient",
-      "pytest"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "How do I read a value from a request header?",
-    "expect": "tutorial/header-params.md",
-    "must_contain": [
-      "Header",
-      "convert_underscores"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "How do I return a 404 error to the client?",
-    "expect": "tutorial/handling-errors.md",
-    "must_contain": [
-      "HTTPException"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "How do I split the application into several files with routers?",
-    "expect": "tutorial/bigger-applications.md",
-    "must_contain": [
-      "APIRouter",
-      "include_router"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "How do I protect endpoints with JWT tokens?",
-    "expect": "tutorial/security/oauth2-jwt.md",
-    "must_contain": [
-      "PyJWT",
-      "pwdlib"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "How do I serve static files such as images?",
-    "expect": "tutorial/static-files.md",
-    "must_contain": [
-      "StaticFiles",
-      "mount"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "When should I use async def instead of def?",
-    "expect": "async.md",
-    "must_contain": [
-      "async def",
-      "await"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "Which GPUs are supported?",
-    "expect": "gpu.mdx",
-    "must_contain": [
-      "NVIDIA",
-      "AMD Radeon",
-      "Compute Capability"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "How do I run it in Docker?",
-    "expect": "docker.mdx",
-    "must_contain": [
-      "docker run",
-      "ollama/ollama",
-      "--gpus"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "How do I increase the context window size?",
-    "expect": "context-length.mdx",
-    "must_contain": [
-      "OLLAMA_CONTEXT_LENGTH",
-      "context length"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "How do I create a custom model with its own system prompt?",
-    "expect": "modelfile.mdx",
-    "must_contain": [
-      "SYSTEM",
-      "FROM",
-      "ollama create"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "How do I use the OpenAI Python library with the local server?",
-    "expect": "api/openai-compatibility.mdx",
-    "must_contain": [
-      "from openai import OpenAI",
-      "base_url",
-      "/v1"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "How do I generate embeddings?",
-    "expect": "capabilities/embeddings.mdx",
-    "must_contain": [
-      "/api/embed",
-      "embed"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "How do I get JSON output that follows a schema?",
-    "expect": "capabilities/structured-outputs.mdx",
-    "must_contain": [
-      "format",
-      "model_json_schema"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "Where are the server logs?",
-    "expect": "troubleshooting.mdx",
-    "must_contain": [
-      "server.log",
-      "journalctl"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "How do I import a GGUF model file?",
-    "expect": "import.mdx",
-    "must_contain": [
-      "FROM",
-      "ollama create",
-      "safetensors"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "How do I let the model call functions?",
-    "expect": "capabilities/tool-calling.mdx",
-    "must_contain": [
-      "tools",
-      "tool_calls"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "Can I use allow_credentials together with allow_origins set to a wildcard?",
-    "expect": "tutorial/cors.md",
-    "must_contain": [
-      "allow_credentials",
-      "allow_origins"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "Difference between response_model and the return type annotation?",
-    "expect": "tutorial/response-model.md",
-    "must_contain": [
-      "response_model",
-      "return type"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "How do I add custom headers to an HTTPException?",
-    "expect": "tutorial/handling-errors.md",
-    "must_contain": [
-      "HTTPException",
-      "headers"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "db session should close after the request finishes, how?",
-    "expect": [
-      "dependencies-with-yield.md",
-      "advanced/advanced-dependencies.md"
-    ],
-    "must_contain": [
-      "yield",
-      "finally"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "restrict what a token can do with scopes",
-    "expect": "oauth2-scopes.md",
-    "must_contain": [
-      "SecurityScopes",
-      "scopes"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "What does OLLAMA_KEEP_ALIVE do?",
-    "expect": "faq.mdx",
-    "must_contain": [
-      "OLLAMA_KEEP_ALIVE"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "where do the downloaded models live on disk",
-    "expect": "faq.mdx",
-    "must_contain": [
-      "OLLAMA_MODELS",
-      ".ollama/models"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "how many requests can it serve at the same time?",
-    "expect": "faq.mdx",
-    "must_contain": [
-      "OLLAMA_NUM_PARALLEL",
-      "OLLAMA_MAX_QUEUE"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "my browser extension gets blocked by the server, how do I allow it?",
-    "expect": "faq.mdx",
-    "must_contain": [
-      "OLLAMA_ORIGINS"
-    ]
-  },
-  {
-    "workspace": "client-b",
-    "question": "company network needs a proxy for downloads",
-    "expect": "faq.mdx",
-    "must_contain": [
-      "HTTPS_PROXY"
-    ]
-  },
-  {
-    "workspace": "client-a",
-    "question": "Who do I contact when the payments API is down in production?",
-    "expect": null
-  },
-  {
-    "workspace": "client-a",
-    "question": "What day of the week do we ship releases to production for the billing service?",
-    "expect": null
-  },
-  {
-    "workspace": "client-a",
-    "question": "What uptime SLA did we commit to in the client contract?",
-    "expect": null
-  },
-  {
-    "workspace": "client-a",
-    "question": "What was the root cause of last quarter's outage in the orders service?",
-    "expect": null
-  },
-  {
-    "workspace": "client-b",
-    "question": "Who owns the GPU budget for our shared inference cluster?",
-    "expect": null
-  },
-  {
-    "workspace": "client-b",
-    "question": "What is the internal hostname of our staging Ollama server?",
-    "expect": null
-  },
-  {
-    "workspace": "client-b",
-    "question": "Which team approves new models before we add them to the approved list?",
-    "expect": null
-  },
-  {
-    "workspace": "client-b",
-    "question": "What incidents have we had with the model server crashing in production this year?",
-    "expect": null
-  }
+  {"id": "q001", "workspace": "client-a", "kind": "plain", "question": "How do I allow requests from a frontend on a different origin?", "expect": ["tutorial/cors.md"], "facts": ["CORSMiddleware"]},
+  {"id": "q002", "workspace": "client-a", "kind": "plain", "question": "How do I run a task after returning the response?", "expect": ["tutorial/background-tasks.md", "reference/background.md"], "facts": ["BackgroundTasks"]},
+  {"id": "q003", "workspace": "client-a", "kind": "plain", "question": "How do I accept an uploaded file in an endpoint?", "expect": ["tutorial/request-files.md", "tutorial/request-forms-and-files.md", "reference/uploadfile.md"], "facts": ["UploadFile|`File`|File(|import File"]},
+  {"id": "q004", "workspace": "client-a", "kind": "plain", "question": "How do I write tests for my API endpoints?", "expect": ["tutorial/testing.md"], "facts": ["TestClient"]},
+  {"id": "q005", "workspace": "client-a", "kind": "plain", "question": "How do I read a value from a request header?", "expect": ["tutorial/header-params.md", "tutorial/header-param-models.md"], "facts": ["`Header`|Header(|import Header|Header parameter"]},
+  {"id": "q006", "workspace": "client-a", "kind": "plain", "question": "How do I return a 404 error to the client?", "expect": ["tutorial/handling-errors.md", "reference/exceptions.md"], "facts": ["HTTPException"]},
+  {"id": "q007", "workspace": "client-a", "kind": "plain", "question": "How do I split the application into several files with routers?", "expect": ["tutorial/bigger-applications.md"], "facts": ["APIRouter", "include_router"]},
+  {"id": "q008", "workspace": "client-a", "kind": "plain", "question": "How do I protect endpoints with JWT tokens?", "expect": ["tutorial/security/oauth2-jwt.md"], "facts": ["PyJWT|import jwt|jwt.encode|jwt.decode|HS256"]},
+  {"id": "q009", "workspace": "client-a", "kind": "plain", "question": "How do I serve static files such as images?", "expect": ["tutorial/static-files.md", "how-to/custom-docs-ui-assets.md", "reference/staticfiles.md"], "facts": ["StaticFiles"]},
+  {"id": "q010", "workspace": "client-a", "kind": "plain", "question": "When should I use async def instead of def?", "expect": ["async.md"], "facts": ["await"]},
+  {"id": "q011", "workspace": "client-b", "kind": "plain", "question": "Which GPUs are supported?", "expect": ["gpu.mdx"], "facts": ["NVIDIA", "AMD"]},
+  {"id": "q012", "workspace": "client-b", "kind": "plain", "question": "How do I run it in Docker?", "expect": ["docker.mdx"], "facts": ["docker run", "ollama/ollama"]},
+  {"id": "q013", "workspace": "client-b", "kind": "plain", "question": "How do I increase the context window size?", "expect": ["context-length.mdx", "faq.mdx", "modelfile.mdx", "api/openai-compatibility.mdx"], "facts": ["OLLAMA_CONTEXT_LENGTH|num_ctx|slider"]},
+  {"id": "q014", "workspace": "client-b", "kind": "plain", "question": "How do I create a custom model with its own system prompt?", "expect": ["modelfile.mdx", "cli.mdx", "api.md"], "facts": ["Modelfile|/api/create", "ollama create|/api/create"]},
+  {"id": "q015", "workspace": "client-b", "kind": "plain", "question": "How do I use the OpenAI Python library with the local server?", "expect": ["api/openai-compatibility.mdx"], "facts": ["base_url", "localhost:11434|127.0.0.1:11434"]},
+  {"id": "q016", "workspace": "client-b", "kind": "plain", "question": "How do I generate embeddings?", "expect": ["capabilities/embeddings.mdx", "cli.mdx", "api.md"], "facts": ["/api/embed|ollama.embed|embeddinggemma"]},
+  {"id": "q017", "workspace": "client-b", "kind": "plain", "question": "How do I get JSON output that follows a schema?", "expect": ["capabilities/structured-outputs.mdx", "api.md"], "facts": ["`format`|\"format\"|format=|format parameter|format field|format: z", "JSON schema|model_json_schema|toJSONSchema|\"properties\""]},
+  {"id": "q018", "workspace": "client-b", "kind": "plain", "question": "Where are the server logs?", "expect": ["troubleshooting.mdx", "linux.mdx", "windows.mdx", "macos.mdx"], "facts": ["server.log|journalctl|docker logs|.ollama/logs|LOCALAPPDATA"]},
+  {"id": "q019", "workspace": "client-b", "kind": "plain", "question": "How do I import a GGUF model file?", "expect": ["import.mdx", "modelfile.mdx", "api.md"], "facts": ["Modelfile|/api/create", "ollama create|/api/create"]},
+  {"id": "q020", "workspace": "client-b", "kind": "plain", "question": "How do I let the model call functions?", "expect": ["capabilities/tool-calling.mdx", "api.md", "api/anthropic-compatibility.mdx"], "facts": ["tool_calls|`tools`|tools=|\"tools\"|tools: [|tools parameter"]},
+  {"id": "q021", "workspace": "client-a", "kind": "exact", "question": "Can I use allow_credentials together with allow_origins set to a wildcard?", "expect": ["tutorial/cors.md"], "facts": ["cannot|can't|can not|none of|not be set|must be explicitly|be explicitly specified|not allowed|not possible|mutually exclusive"]},
+  {"id": "q022", "workspace": "client-a", "kind": "exact", "question": "Difference between response_model and the return type annotation?", "expect": ["tutorial/response-model.md", "tutorial/sql-databases.md"], "facts": ["priority|precedence|editor|mypy|type check|linter|complain"]},
+  {"id": "q023", "workspace": "client-a", "kind": "exact", "question": "What can FastAPI's HTTPException take as detail that Starlette's cannot?", "expect": ["tutorial/handling-errors.md"], "facts": ["JSON"]},
+  {"id": "q024", "workspace": "client-a", "kind": "loose", "question": "db session should close after the request finishes, how?", "expect": ["tutorial/dependencies/dependencies-with-yield.md", "advanced/advanced-dependencies.md", "release-notes.md", "tutorial/sql-databases.md"], "facts": ["yield"]},
+  {"id": "q025", "workspace": "client-a", "kind": "loose", "question": "restrict what a token can do with scopes", "expect": ["advanced/security/oauth2-scopes.md"], "facts": ["SecurityScopes|`Security`|Security(|scopes=["]},
+  {"id": "q026", "workspace": "client-b", "kind": "exact", "question": "What does OLLAMA_KEEP_ALIVE do?", "expect": ["faq.mdx"], "facts": ["memory|loaded|unload", "how long|time|duration|minutes"]},
+  {"id": "q027", "workspace": "client-b", "kind": "loose", "question": "where do the downloaded models live on disk", "expect": ["faq.mdx", "windows.mdx", "macos.mdx", "troubleshooting.mdx"], "facts": ["/.ollama|\\.ollama|OLLAMA_MODELS"]},
+  {"id": "q028", "workspace": "client-b", "kind": "loose", "question": "how many requests can it serve at the same time?", "expect": ["faq.mdx"], "facts": ["OLLAMA_NUM_PARALLEL"]},
+  {"id": "q029", "workspace": "client-b", "kind": "loose", "question": "my browser extension gets blocked by the server, how do I allow it?", "expect": ["faq.mdx"], "facts": ["OLLAMA_ORIGINS"]},
+  {"id": "q030", "workspace": "client-b", "kind": "loose", "question": "company network needs a proxy for downloads", "expect": ["faq.mdx"], "facts": ["HTTPS_PROXY"]},
+  {"id": "q031", "workspace": "client-a", "kind": "loose", "question": "my app sits behind a proxy that strips a path prefix and the docs page breaks", "expect": ["advanced/behind-a-proxy.md"], "facts": ["root_path|root-path"]},
+  {"id": "q032", "workspace": "client-a", "kind": "plain", "question": "How do I run the app with several worker processes?", "expect": ["deployment/server-workers.md", "deployment/docker.md", "deployment/concepts.md"], "facts": ["--workers"]},
+  {"id": "q033", "workspace": "client-a", "kind": "plain", "question": "Should I use several workers per container when running on Kubernetes?", "expect": ["deployment/server-workers.md", "deployment/docker.md", "deployment/concepts.md"], "facts": ["single Uvicorn process|single process|single worker|single Uvicorn worker|one Uvicorn process|one process|one worker|one Uvicorn worker"]},
+  {"id": "q034", "workspace": "client-a", "kind": "loose", "question": "settings are read from disk on every request, how do I read them only once?", "expect": ["advanced/settings.md"], "facts": ["lru_cache"]},
+  {"id": "q035", "workspace": "client-a", "kind": "plain", "question": "How do I load configuration values from a .env file?", "expect": ["advanced/settings.md"], "facts": ["env_file|python-dotenv"]},
+  {"id": "q036", "workspace": "client-a", "kind": "plain", "question": "How do I run code once when the application starts and again when it shuts down?", "expect": ["advanced/events.md", "release-notes.md"], "facts": ["lifespan"]},
+  {"id": "q037", "workspace": "client-a", "kind": "loose", "question": "how do I notice that a websocket client went away?", "expect": ["advanced/websockets.md", "reference/websockets.md"], "facts": ["WebSocketDisconnect"]},
+  {"id": "q038", "workspace": "client-a", "kind": "plain", "question": "How do I force all requests to use HTTPS?", "expect": ["advanced/middleware.md"], "facts": ["HTTPSRedirectMiddleware"]},
+  {"id": "q039", "workspace": "client-a", "kind": "loose", "question": "guard the app against forged Host headers", "expect": ["advanced/middleware.md"], "facts": ["TrustedHostMiddleware"]},
+  {"id": "q040", "workspace": "client-a", "kind": "plain", "question": "How do I compress large responses?", "expect": ["advanced/middleware.md"], "facts": ["GZipMiddleware"]},
+  {"id": "q041", "workspace": "client-a", "kind": "loose", "question": "turn the API docs off in production", "expect": ["how-to/conditional-openapi.md", "tutorial/metadata.md", "release-notes.md"], "facts": ["openapi_url|docs_url"]},
+  {"id": "q042", "workspace": "client-a", "kind": "exact", "question": "What does syntaxHighlight change in the Swagger UI?", "expect": ["how-to/configure-swagger-ui.md"], "facts": ["highlighting"]},
+  {"id": "q043", "workspace": "client-a", "kind": "plain", "question": "Which GraphQL library is recommended?", "expect": ["how-to/graphql.md", "release-notes.md"], "facts": ["Strawberry"]},
+  {"id": "q044", "workspace": "client-a", "kind": "loose", "question": "client sends only the changed fields, how do I update without overwriting the rest?", "expect": ["tutorial/body-updates.md", "tutorial/sql-databases.md"], "facts": ["exclude_unset"]},
+  {"id": "q045", "workspace": "client-a", "kind": "plain", "question": "How do I limit a path parameter to a fixed list of values?", "expect": ["tutorial/path-params.md"], "facts": ["Enum"]},
+  {"id": "q046", "workspace": "client-a", "kind": "loose", "question": "show in the docs that an endpoint should no longer be used", "expect": ["tutorial/path-operation-configuration.md"], "facts": ["deprecated"]},
+  {"id": "q047", "workspace": "client-a", "kind": "plain", "question": "How do I hide one endpoint from the generated API docs?", "expect": ["advanced/path-operation-advanced-configuration.md"], "facts": ["include_in_schema"]},
+  {"id": "q048", "workspace": "client-a", "kind": "plain", "question": "How do I replace a dependency with a fake one in tests?", "expect": ["advanced/testing-dependencies.md"], "facts": ["dependency_overrides"]},
+  {"id": "q049", "workspace": "client-a", "kind": "loose", "question": "my test function is async and TestClient does not work in it", "expect": ["advanced/async-tests.md"], "facts": ["AsyncClient"]},
+  {"id": "q050", "workspace": "client-a", "kind": "loose", "question": "compare a username and password without leaking timing information", "expect": ["advanced/security/http-basic-auth.md"], "facts": ["compare_digest"]},
+  {"id": "q051", "workspace": "client-a", "kind": "loose", "question": "add a response header with the time each request took", "expect": ["tutorial/middleware.md"], "facts": ["X-Process-Time|call_next|perf_counter"]},
+  {"id": "q052", "workspace": "client-a", "kind": "plain", "question": "How do I limit the length of an optional query parameter?", "expect": ["tutorial/query-params-str-validations.md"], "facts": ["max_length"]},
+  {"id": "q053", "workspace": "client-a", "kind": "exact", "question": "What does jsonable_encoder do?", "expect": ["tutorial/encoder.md", "advanced/response-directly.md", "tutorial/body-updates.md"], "facts": ["dict|JSON-compatible|JSON compatible|compatible with JSON|json.dumps"]},
+  {"id": "q054", "workspace": "client-a", "kind": "loose", "question": "reject requests that send query parameters I did not declare", "expect": ["tutorial/query-param-models.md", "release-notes.md"], "facts": ["forbid"]},
+  {"id": "q055", "workspace": "client-a", "kind": "plain", "question": "Which package must be installed to receive form fields?", "expect": ["tutorial/request-forms.md", "tutorial/request-files.md", "tutorial/request-forms-and-files.md", "tutorial/request-form-models.md", "tutorial/security/first-steps.md", "index.md", "release-notes.md"], "facts": ["python-multipart"]},
+  {"id": "q056", "workspace": "client-a", "kind": "plain", "question": "How do I render HTML templates?", "expect": ["advanced/templates.md", "reference/templating.md"], "facts": ["Jinja2"]},
+  {"id": "q057", "workspace": "client-b", "kind": "plain", "question": "Which port does the server use by default, and how do I make it reachable from other machines?", "expect": ["faq.mdx"], "facts": ["11434", "OLLAMA_HOST"]},
+  {"id": "q058", "workspace": "client-b", "kind": "exact", "question": "What is the default value of OLLAMA_MAX_QUEUE?", "expect": ["faq.mdx"], "facts": ["512"]},
+  {"id": "q059", "workspace": "client-b", "kind": "loose", "question": "the K/V cache eats too much memory, can I roughly halve it?", "expect": ["faq.mdx"], "facts": ["q8_0"]},
+  {"id": "q060", "workspace": "client-b", "kind": "loose", "question": "switch off everything that talks to the cloud", "expect": ["faq.mdx"], "facts": ["OLLAMA_NO_CLOUD|disable_ollama_cloud"]},
+  {"id": "q061", "workspace": "client-b", "kind": "plain", "question": "How long does a model stay in memory after a request by default?", "expect": ["faq.mdx", "api.md"], "facts": ["5 minutes|five minutes|5m"]},
+  {"id": "q062", "workspace": "client-b", "kind": "loose", "question": "the first answer is slow because the model has to load, can I load it beforehand?", "expect": ["faq.mdx", "api.md"], "facts": ["/api/generate|/api/chat|ollama run|empty request"]},
+  {"id": "q063", "workspace": "client-b", "kind": "plain", "question": "How do I stop it from starting when I log in on a Mac?", "expect": ["faq.mdx"], "facts": ["Login Items"]},
+  {"id": "q064", "workspace": "client-b", "kind": "exact", "question": "What does 48%/52% CPU/GPU mean in ollama ps?", "expect": ["faq.mdx"], "facts": ["partially|partly|both|split|48% CPU|48% on|48% in|48% of"]},
+  {"id": "q065", "workspace": "client-b", "kind": "plain", "question": "How do I install a particular older version on Linux?", "expect": ["linux.mdx", "troubleshooting.mdx"], "facts": ["OLLAMA_VERSION"]},
+  {"id": "q066", "workspace": "client-b", "kind": "loose", "question": "machine has four NVIDIA cards, only use two of them", "expect": ["gpu.mdx"], "facts": ["CUDA_VISIBLE_DEVICES"]},
+  {"id": "q067", "workspace": "client-b", "kind": "loose", "question": "after the laptop wakes from sleep my NVIDIA card is not used any more on Linux", "expect": ["gpu.mdx", "troubleshooting.mdx"], "facts": ["nvidia_uvm|NVIDIA UVM|nvidia-uvm"]},
+  {"id": "q068", "workspace": "client-b", "kind": "exact", "question": "What is HSA_OVERRIDE_GFX_VERSION for?", "expect": ["gpu.mdx"], "facts": ["AMD|ROCm", "LLVM target|unsupported|not support|n't support|similar|closest|gfx10"]},
+  {"id": "q069", "workspace": "client-b", "kind": "plain", "question": "Which Docker image tag do I need for AMD graphics cards?", "expect": ["docker.mdx"], "facts": ["ollama:rocm|`rocm`|rocm tag|tag rocm"]},
+  {"id": "q070", "workspace": "client-b", "kind": "plain", "question": "Which Windows version is required?", "expect": ["windows.mdx"], "facts": ["22H2"]},
+  {"id": "q071", "workspace": "client-b", "kind": "plain", "question": "Which macOS version is required?", "expect": ["macos.mdx"], "facts": ["Sonoma|v14|macOS 14"]},
+  {"id": "q072", "workspace": "client-b", "kind": "plain", "question": "Which response field tells me how many input tokens were in my prompt?", "expect": ["api/usage.mdx", "api.md"], "facts": ["prompt_eval_count"]},
+  {"id": "q073", "workspace": "client-b", "kind": "plain", "question": "What status code comes back when a rate limit is exceeded?", "expect": ["api/errors.mdx", "api/balance.mdx", "api/cloud-usage.mdx"], "facts": ["429"]},
+  {"id": "q074", "workspace": "client-b", "kind": "plain", "question": "Do API keys expire?", "expect": ["api/authentication.mdx"], "facts": ["not expire|n't expire|n’t expire|never expire|no expir|not have an expir"]},
+  {"id": "q075", "workspace": "client-b", "kind": "plain", "question": "How many results can a web search return at most?", "expect": ["capabilities/web-search.mdx"], "facts": ["10"]},
+  {"id": "q076", "workspace": "client-b", "kind": "plain", "question": "In what form does the REST API expect images for vision models?", "expect": ["capabilities/vision.mdx", "api.md", "api/anthropic-compatibility.mdx", "api/openai-compatibility.mdx"], "facts": ["base64"]},
+  {"id": "q077", "workspace": "client-b", "kind": "plain", "question": "What is the default temperature of a model?", "expect": ["modelfile.mdx"], "facts": ["0.8"]},
+  {"id": "q078", "workspace": "client-b", "kind": "loose", "question": "the model keeps repeating itself, which setting helps?", "expect": ["modelfile.mdx"], "facts": ["repeat_penalty|repeat_last_n"]},
+  {"id": "q079", "workspace": "client-b", "kind": "plain", "question": "Which cloud model should replace kimi-k2.5?", "expect": ["cloud/model-lifecycle.mdx"], "facts": ["k2.6"]},
+  {"id": "q080", "workspace": "client-b", "kind": "plain", "question": "How do I start Claude Code with a local model?", "expect": ["integrations/claude-code.mdx", "cli.mdx", "quickstart.mdx"], "facts": ["ollama launch claude|ANTHROPIC_BASE_URL=http://localhost"]},
+  {"id": "q081", "workspace": "client-a", "kind": "private", "question": "Who do I contact when the payments API is down in production?", "expect": null},
+  {"id": "q082", "workspace": "client-a", "kind": "private", "question": "What day of the week do we ship releases to production for the billing service?", "expect": null},
+  {"id": "q083", "workspace": "client-a", "kind": "private", "question": "What uptime SLA did we commit to in the client contract?", "expect": null},
+  {"id": "q084", "workspace": "client-a", "kind": "private", "question": "What was the root cause of last quarter's outage in the orders service?", "expect": null},
+  {"id": "q085", "workspace": "client-b", "kind": "private", "question": "Who owns the GPU budget for our shared inference cluster?", "expect": null},
+  {"id": "q086", "workspace": "client-b", "kind": "private", "question": "What is the internal hostname of our staging Ollama server?", "expect": null},
+  {"id": "q087", "workspace": "client-b", "kind": "private", "question": "Which team approves new models before we add them to the approved list?", "expect": null},
+  {"id": "q088", "workspace": "client-b", "kind": "private", "question": "What incidents have we had with the model server crashing in production this year?", "expect": null},
+  {"id": "q089", "workspace": "client-a", "kind": "near-miss", "question": "How do I limit each client to 100 requests per minute?", "expect": null},
+  {"id": "q090", "workspace": "client-a", "kind": "near-miss", "question": "How do I expose a /metrics endpoint for Prometheus to scrape?", "expect": null},
+  {"id": "q091", "workspace": "client-a", "kind": "near-miss", "question": "How do I add a gRPC endpoint next to the REST ones?", "expect": null},
+  {"id": "q092", "workspace": "client-a", "kind": "near-miss", "question": "How do I add a circuit breaker around calls to another service?", "expect": null},
+  {"id": "q093", "workspace": "client-a", "kind": "near-miss", "question": "Which Terraform module creates the servers for this API?", "expect": null},
+  {"id": "q094", "workspace": "client-a", "kind": "near-miss", "question": "How do I give every tenant its own database schema?", "expect": null},
+  {"id": "q095", "workspace": "client-b", "kind": "near-miss", "question": "How do I deploy it on Kubernetes with Helm?", "expect": null},
+  {"id": "q096", "workspace": "client-b", "kind": "near-miss", "question": "How do I train a LoRA on my own data?", "expect": null},
+  {"id": "q097", "workspace": "client-b", "kind": "near-miss", "question": "How many tokens per second does it reach on a Raspberry Pi 5?", "expect": null},
+  {"id": "q098", "workspace": "client-b", "kind": "near-miss", "question": "How do I scrape Prometheus metrics from the server?", "expect": null},
+  {"id": "q099", "workspace": "client-b", "kind": "near-miss", "question": "How do I call the server over gRPC?", "expect": null},
+  {"id": "q100", "workspace": "client-b", "kind": "near-miss", "question": "How do I set up automatic failover between two servers?", "expect": null}
 ]

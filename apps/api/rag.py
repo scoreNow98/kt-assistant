@@ -5,6 +5,7 @@ import json
 import os
 import re
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 import httpx
@@ -13,18 +14,28 @@ import httpx
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://host.docker.internal:11434/v1")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "ollama")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "bge-m3")
-CHAT_MODEL = os.getenv("CHAT_MODEL", "gemma3:4b")
+CHAT_MODEL = os.getenv("CHAT_MODEL", "kt-gemma3")
+
+# What the chat model costs, in dollars per million tokens. Unset means unknown, never free; set 0 for a model you run.
+PRICE_INPUT = float(os.environ["PRICE_INPUT_PER_MILLION"]) if os.getenv("PRICE_INPUT_PER_MILLION") else None
+PRICE_OUTPUT = float(os.environ["PRICE_OUTPUT_PER_MILLION"]) if os.getenv("PRICE_OUTPUT_PER_MILLION") else None
 
 SUFFIXES = {".md", ".mdx", ".txt", ".pdf", ".docx"}
 NOT_FOUND = "I could not find this in the documents."
+CHECK = "Do the sources above contain the answer to this question? Reply with one word: YES or NO."
+LENGTH = "Answer in at most five sentences."  # with no place to stop, a small model may repeat itself for minutes
 CITED = re.compile(r"\[(?:Sources? )?(\d+(?:\s*,\s*\d+)*)\]")  # [1], [1, 3], [Source 1]
 MAX_CHUNKS_PER_DOCUMENT = 2000
 # What the model reads per question. Ollama's default context on most machines is about 4k tokens;
-# ~10k characters of sources plus the prompt fits in 8k (set OLLAMA_CONTEXT_LENGTH=8192, see README).
+# ~10k characters of sources plus the prompt fits in 8k (infra/Modelfile sets that).
 MAX_CONTEXT_CHARS = int(os.getenv("MAX_CONTEXT_CHARS", "10000"))
 HEADING = re.compile(r"(#{1,6})\s+(.+?)(?:\s*\{\s*#[^}]*\})?\s*$")  # drops a trailing {#anchor}
 FRONT_MATTER = re.compile(r"\A\ufeff?---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
 FRONT_MATTER_TITLE = re.compile(r"^title:[ \t]*(.+?)[ \t]*$", re.M)
+# How much a keyword match counts next to a match by meaning. Measured with eval.py: at 1 (equal) keywords pushed
+# the right page out of first place; anything from 0.05 to 0.3 was better.
+KEYWORD_WEIGHT = 0.1
+KEYWORD_PLACE = 4  # the best keyword match is never lower than this, so an error code or setting name is not lost
 MIN_SECTION_CHARS = 300  # shorter sections are merged into the next one, so tiny chunks do not fill the results
 # Optional relevance gate (cosine distance). Unset: every question gets the best passages. Tune with eval.py.
 MAX_DISTANCE = float(os.environ["MAX_DISTANCE"]) if os.getenv("MAX_DISTANCE") else None
@@ -118,13 +129,16 @@ def _headers() -> dict:
     return {"Authorization": f"Bearer {LLM_API_KEY}"}
 
 
-def _post(path: str, body: dict) -> dict:
-    r = httpx.post(f"{LLM_BASE_URL}{path}", json=body, headers=_headers(), timeout=300)
+def _post(path: str, body: dict, base_url: str | None = None) -> dict:
+    r = httpx.post(f"{base_url or LLM_BASE_URL}{path}", json=body, headers=_headers(), timeout=300)
     r.raise_for_status()
     return r.json()
 
 
 def embed(texts: list[str]) -> list[list[float]]:
+    if EMBED_MODEL.startswith("amazon.titan-embed"):  # Amazon Bedrock: not in the OpenAI format, one text per call
+        bedrock = LLM_BASE_URL.removesuffix("/openai/v1")
+        return [_post(f"/model/{EMBED_MODEL}/invoke", {"inputText": t}, bedrock)["embedding"] for t in texts]
     vectors = []
     for i in range(0, len(texts), 32):
         data = _post("/embeddings", {"model": EMBED_MODEL, "input": texts[i : i + 32]})["data"]
@@ -140,21 +154,47 @@ def _messages(system: str, user: str) -> dict:
     }
 
 
-def chat(system: str, user: str) -> str:
-    return _post("/chat/completions", _messages(system, user))["choices"][0]["message"]["content"].strip()
+def _count(used: Counter, usage: dict) -> None:
+    used.update(reported=1, input=usage["prompt_tokens"], output=usage["completion_tokens"])
 
 
-def chat_stream(system: str, user: str):
-    """Yields the answer in pieces as the model writes it."""
-    body = _messages(system, user) | {"stream": True}
+def tokens_and_cost(used: Counter) -> tuple[int | None, int | None, float | None]:
+    """(tokens read, tokens written, dollars) of the model calls counted in used. None means unknown: the
+    server did not report them for every call (an answer that was cut off, for example), or no price is set.
+
+    shortcut: the search's own embedding call (about 10 tokens) and cached-token discounts are left out."""
+    if used["calls"] != used["reported"]:
+        return None, None, None
+    if PRICE_INPUT is None or PRICE_OUTPUT is None:
+        return used["input"], used["output"], None
+    return used["input"], used["output"], round((used["input"] * PRICE_INPUT + used["output"] * PRICE_OUTPUT) / 1e6, 8)
+
+
+def chat(system: str, user: str, used: Counter, max_tokens: int | None = None) -> str:
+    used["calls"] += 1
+    reply = _post("/chat/completions", _messages(system, user) | ({"max_tokens": max_tokens} if max_tokens else {}))
+    if reply.get("usage"):
+        _count(used, reply["usage"])
+    return (reply["choices"][0]["message"]["content"] or "").strip()
+
+
+def chat_stream(system: str, user: str, used: Counter):
+    """Yields the answer in pieces as the model writes it. Token counts arrive last."""
+    used["calls"] += 1
+    body = _messages(system, user) | {"stream": True, "stream_options": {"include_usage": True}}
     with httpx.stream("POST", f"{LLM_BASE_URL}/chat/completions", json=body, headers=_headers(), timeout=300) as r:
         r.raise_for_status()
+        usage = None
         for line in r.iter_lines():
             if not line.startswith("data: ") or line == "data: [DONE]":
                 continue
-            for choice in json.loads(line[6:]).get("choices") or []:
+            event = json.loads(line[6:])
+            usage = event.get("usage") or usage  # some servers send a running count with every piece: the last one counts
+            for choice in event.get("choices") or []:
                 if piece := (choice.get("delta") or {}).get("content"):
                     yield piece
+        if usage:
+            _count(used, usage)
 
 
 def _vector(v: list[float]) -> str:
@@ -211,9 +251,10 @@ def _keywords(question: str) -> str:
     return " | ".join(kept.split()[:50])
 
 
-def search(conn, workspace_id: int, question: str, k: int = 8, keyword: bool = True) -> list[dict]:
-    """The k best chunks: vector and keyword results merged by reciprocal rank fusion. Each has the cosine
-    distance of its vector match, or None when only the keywords found it.
+def search(conn, workspace_id: int, question: str, k: int = 8, keyword_weight: float = KEYWORD_WEIGHT) -> list[dict]:
+    """The k best chunks: vector and keyword results merged by weighted reciprocal rank fusion, with the best
+    keyword match at KEYWORD_PLACE or higher. Each has the cosine distance of its vector match, or None when
+    only the keywords found it. keyword_weight=0 searches by meaning alone.
 
     With MAX_DISTANCE set, vector matches farther than it are dropped first, and when none is left the
     result is empty (so the answer is "not found" without asking the model), even if keywords matched.
@@ -230,23 +271,25 @@ def search(conn, workspace_id: int, question: str, k: int = 8, keyword: bool = T
         ), kw AS (
           SELECT id, row_number() OVER (ORDER BY ts_rank_cd(tsv, q) DESC) AS r
           FROM chunks, to_tsquery('english', %(q)s) q
-          WHERE %(use_kw)s AND workspace_id = %(w)s AND embed_model = %(m)s AND tsv @@ q
+          WHERE %(kw_w)s > 0 AND workspace_id = %(w)s AND embed_model = %(m)s AND tsv @@ q
             AND (%(max_d)s::float8 IS NULL OR EXISTS (SELECT 1 FROM vec))
           ORDER BY ts_rank_cd(tsv, q) DESC LIMIT 30
         ), fused AS (
-          SELECT id, sum(1.0 / (60 + r)) AS score
-          FROM (SELECT id, r FROM vec UNION ALL SELECT id, r FROM kw) hits GROUP BY id
+          SELECT id, row_number() OVER (ORDER BY sum(weight / (60 + r)) DESC, id) AS place, bool_or(best_kw) AS best_kw
+          FROM (SELECT id, r, 1.0::float8 AS weight, false AS best_kw FROM vec
+                UNION ALL SELECT id, r, %(kw_w)s, r = 1 FROM kw) hits GROUP BY id
         )
         SELECT d.name, c.heading, c.page, c.text, v.distance FROM fused f
         JOIN chunks c ON c.id = f.id JOIN documents d ON d.id = c.document_id LEFT JOIN vec v ON v.id = f.id
-        ORDER BY f.score DESC, c.id LIMIT %(k)s
+        ORDER BY CASE WHEN f.best_kw THEN least(f.place, %(kw_place)s - 0.5) ELSE f.place END LIMIT %(k)s
         """,
         {
             "v": _vector(embed([question])[0]),
             "w": workspace_id,
             "m": EMBED_MODEL,
             "q": _keywords(question),
-            "use_kw": keyword,
+            "kw_w": float(keyword_weight),
+            "kw_place": KEYWORD_PLACE,
             "k": k,
             "max_d": MAX_DISTANCE,
         },
@@ -280,15 +323,19 @@ def cited_order(answer: str) -> list[int]:
     return order
 
 
+def says_not_found(answer: str) -> bool:
+    return NOT_FOUND.lower().removeprefix("i ").rstrip(".") in answer.lower()  # small models add words around it
+
+
 def is_not_found(answer: str, sources: list[dict]) -> bool:
     """True when the answer says it found nothing, or cites none of the sources it was given."""
-    if NOT_FOUND.lower().removeprefix("i ").rstrip(".") in answer.lower():  # small models add words around it
+    if says_not_found(answer):
         return True
     shown = {s["n"] for s in sources}
     return not any(n in shown for n in cited_order(answer))
 
 
-def rewrite(question: str, history: list[dict]) -> str:
+def rewrite(question: str, history: list[dict], used: Counter) -> str:
     """Turns a follow-up ("and how do I restart it?") into a question that stands on its own."""
     if not history:
         return question
@@ -298,20 +345,31 @@ def rewrite(question: str, history: list[dict]) -> str:
         "Keep every name and technical term. If it already stands on its own, return it unchanged. "
         "Reply with the question only.",
         f"{convo}\n\nLast question: {question}",
+        used,
     ).strip().strip('"')
     return out if 0 < len(out) <= 500 else question
 
 
-def answer_stream(sources: list[dict], question: str):
-    """Yields the answer in pieces. With no sources, says so without calling the model."""
+def answer_stream(sources: list[dict], question: str, used: Counter | None = None):
+    """Yields the answer in pieces, adding its token counts to used. Yields only NOT_FOUND when there are no
+    sources, or when the model says they do not hold the answer.
+
+    The model is asked that first, on its own. Told to do both at once, a small model starts writing and says
+    only at the end, if at all, that it found nothing; by then the reader has seen a wrong answer. The check
+    begins with the same text as the answer, so a local model reads the sources only once.
+    """
     if not sources:
         yield NOT_FOUND
         return
+    used = Counter() if used is None else used
     system = (
         "You answer questions for a software team using only the numbered sources below. "
         "Put the source number right after each sentence it supports, like this [1], or [1, 2] for two. "
-        "Never list source numbers at the start of the answer. "
-        f"If the sources do not contain the answer, reply exactly: {NOT_FOUND}"
+        "Never list source numbers at the start of the answer."
     )
     context = "\n\n".join(f"[{s['n']}] {s['document']} > {s['heading']}\n{s['text']}" for s in sources)
-    yield from chat_stream(system, f"{context}\n\nQuestion: {question}")
+    asked = f"{context}\n\nQuestion: {question}"
+    if re.match(r"\W*no\b", chat(system, f"{asked}\n\n{CHECK}", used, max_tokens=3), re.I):
+        yield NOT_FOUND
+        return
+    yield from chat_stream(system, f"{asked}\n\n{LENGTH}", used)

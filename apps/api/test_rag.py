@@ -1,3 +1,5 @@
+from collections import Counter
+
 import rag
 
 
@@ -46,27 +48,82 @@ def test_eval_answers_scoring():
     from eval_answers import score
 
     sources = [{"n": 1, "document": "tutorial/cors.md"}, {"n": 2, "document": "tutorial/testing.md"}]
-    cors = {"workspace": "client-a", "question": "q", "expect": "tutorial/cors.md", "must_contain": ["CORSMiddleware"]}
-    assert score(cors, "Add corsmiddleware [1].", sources) == (True, "ok")
-    assert score(cors, "Add a middleware [1].", sources)[0] is False  # missing the word
-    assert score(cors, "Add CORSMiddleware [2].", sources)[0] is False  # wrong document
-    assert score(cors, "Add CORSMiddleware [1][5].", sources)[0] is False  # [5] was not a source
+    cors = {"expect": ["tutorial/cors.md"], "facts": ["CORSMiddleware", "origin|domain"]}
+    assert score(cors, "Add corsmiddleware for the Domain [1].", sources) == (True, "ok")  # any case, either word
+    assert score(cors, "Add CORSMiddleware [1].", sources)[0] is False  # every fact is needed
+    assert score(cors, "Add CORSMiddleware, origin [2].", sources)[0] is False  # wrong document
+    assert score(cors, "Add CORSMiddleware, origin [1][5].", sources)[0] is False  # [5] was not a source
     assert score(cors, rag.NOT_FOUND, sources)[0] is False
-    several = {"workspace": "client-a", "question": "q", "expect": ["a.md", "tutorial/testing.md"]}  # no must_contain
+    several = {"expect": ["a.md", "tutorial/testing.md"], "facts": ["TestClient"]}
     assert score(several, "Use TestClient [2].", sources) == (True, "ok")
-    unanswerable = {"workspace": "client-a", "question": "q", "expect": None}
+    unanswerable = {"expect": None}
     assert score(unanswerable, rag.NOT_FOUND, sources)[0] is True
-    assert score(unanswerable, "Probably 42.", sources)[0] is True  # no citation counts as not found
     assert score(unanswerable, "It is 42 [1].", sources)[0] is False
+    assert score(unanswerable, "Probably 42.", sources)[0] is False  # a guess, even without a source
+    assert score(unanswerable, f"It is 42 [1]. {rag.NOT_FOUND}", sources)[0] is False  # a guess, then a refusal
+    code = "Add CORSMiddleware for the origin [1].\n```python\nprint(r.choices[0])\n```\nor `r.choices[0]`"
+    assert score(cors, code, sources) == (True, "ok")  # [0] in code is not a citation
+    # The app shows both of these as "not found", so they fail, for different reasons.
+    assert score(cors, "Add CORSMiddleware for the origin.", sources) == (False, "cites no source")
+    assert score(cors, f"Add CORSMiddleware, origin [1]. {rag.NOT_FOUND}", sources) == (False, "says not found")
+
+
+def test_eval_rank_needs_the_exact_page():
+    from eval import rank
+
+    found = [{"document": "cloud/faq.mdx"}, {"document": "gpu.mdx"}, {"document": "faq.mdx"}]
+    assert rank(found, ["faq.mdx"]) == 3  # cloud/faq.mdx is another page
+    assert rank(found, ["faq.mdx", "gpu.mdx"]) == 2
+    assert rank(found, ["cli.mdx"]) is None
+
+
+def test_eval_questions_are_100_and_well_formed():
+    from collections import Counter
+
+    from eval import load_questions
+
+    questions = load_questions()
+    assert len(questions) == 100 and len({q["id"] for q in questions}) == 100
+    assert len({q["question"].lower() for q in questions}) == 100
+    assert Counter(q["expect"] is None for q in questions) == {False: 80, True: 20}
+    for q in questions:
+        assert q["workspace"] in ("client-a", "client-b")
+        assert q["expect"] is None or (q["expect"] and q["facts"]), q["id"]
+
+
+def test_practice_questions_are_not_in_the_test_set():
+    """Prompts are tuned on the practice questions. If one were in the test set too, the score would flatter the app."""
+    from eval import load_questions
+
+    test, practice = load_questions(), load_questions(practice=True)
+    assert len({q["question"].lower() for q in practice}) == len(practice) == 56
+    assert not {q["question"].lower() for q in test} & {q["question"].lower() for q in practice}
+
+
+def test_eval_facts_are_in_the_expected_pages():
+    """Guards the answer key itself: a fact the page does not contain could never be answered from it."""
+    from pathlib import Path
+
+    import pytest
+
+    from eval import has_fact, load_questions
+
+    here = Path(__file__).resolve()
+    root = next((p / "sample-data" for p in here.parents if (p / "sample-data" / "client-a").exists()), None)
+    if root is None:
+        pytest.skip("sample data not downloaded")
+    for q in load_questions() + load_questions(practice=True):
+        for page in q["expect"] or []:
+            text = (root / q["workspace"] / page).read_text()
+            assert all(has_fact(text, fact) for fact in q["facts"]), (q["id"], page)
 
 
 def test_eval_suggests_max_distance_only_without_overlap():
-    from eval import expected, suggest_max_distance
+    from eval import suggest_max_distance
 
     assert suggest_max_distance([0.2, 0.3], [0.5, 0.6]) == 0.4
     assert suggest_max_distance([0.2, 0.55], [0.5, 0.6]) is None
     assert suggest_max_distance([0.2], []) is None
-    assert expected({"expect": None}) == [] and expected({}) == [] and expected({"expect": "a.md"}) == ["a.md"]
 
 
 def test_chunk_caps_long_text():
@@ -91,8 +148,8 @@ def test_chat_stream_reads_server_sent_events(monkeypatch):
         "",
         'data: {"choices":[{"delta":{"content":"Use make "}}]}',
         ": keep-alive comment",
-        'data: {"choices":[{"delta":{"content":"restart [1]"}}]}',
-        'data: {"choices":[]}',
+        'data: {"choices":[{"delta":{"content":"restart [1]"}}],"usage":{"prompt_tokens":12,"completion_tokens":3}}',  # some servers count along
+        'data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":5}}',
         "data: [DONE]",
     ]
 
@@ -105,11 +162,75 @@ def test_chat_stream_reads_server_sent_events(monkeypatch):
 
     @contextmanager
     def fake_stream(method, url, **kwargs):
-        assert kwargs["json"]["stream"] is True
+        assert kwargs["json"]["stream"] is True and kwargs["json"]["stream_options"] == {"include_usage": True}
         yield Response()
 
     monkeypatch.setattr(rag.httpx, "stream", fake_stream)
-    assert "".join(rag.chat_stream("system", "user")) == "Use make restart [1]"
+    used = Counter()
+    assert "".join(rag.chat_stream("system", "user", used)) == "Use make restart [1]"
+    assert used == {"calls": 1, "reported": 1, "input": 12, "output": 5}
+
+
+def source(n=1):
+    return {"n": n, "document": "runbook.md", "heading": "Deploy", "text": "Restart with make restart."}
+
+
+def test_the_model_decides_whether_the_sources_hold_the_answer_before_it_writes(monkeypatch):
+    asked = []
+    monkeypatch.setattr(rag, "chat_stream", lambda system, user, used: asked.append("answer") or iter(["Use make restart [1]"]))
+    for reply in ("NO", "No.", "**NO**"):
+        monkeypatch.setattr(rag, "chat", lambda system, user, used, max_tokens=None, reply=reply: asked.append(user) or reply)
+        assert "".join(rag.answer_stream([source()], "Who owns billing?")) == rag.NOT_FOUND
+    assert len(asked) == 3 and "answer" not in asked  # one check each time, and no answer was asked for
+    assert "Restart with make restart." in asked[0] and "Who owns billing?" in asked[0]
+
+
+def test_an_answer_is_written_unless_the_check_says_no(monkeypatch):
+    prompts = []
+    monkeypatch.setattr(rag, "chat_stream", lambda system, user, used: prompts.append((system, user)) or iter(["Use make ", "restart [1]"]))
+    for reply in ("YES", "Yes.", "", "Normally you", "Note that"):  # only a clear NO may hide an answer
+        monkeypatch.setattr(rag, "chat", lambda system, user, used, max_tokens=None, reply=reply: prompts.append((system, user)) or reply)
+        assert "".join(rag.answer_stream([source()], "How do I restart?")) == "Use make restart [1]"
+    (check_system, check), (system, user) = prompts[:2]
+    start = user[: user.index("How do I restart?") + len("How do I restart?")]
+    assert check_system == system and check.startswith(start)  # so a local model reads the sources only once
+    assert rag.NOT_FOUND not in system + user  # told about it here, small models add it to good answers
+    assert "at most five sentences" in user[len(start) :]  # without a limit, one answer repeated itself for minutes
+
+
+def test_a_check_without_text_does_not_stop_the_answer(monkeypatch):
+    """A model that thinks first can spend the check's few tokens on that and send no text at all."""
+    monkeypatch.setattr(rag, "_post", lambda path, body: {"choices": [{"message": {"content": None}}]})
+    monkeypatch.setattr(rag, "chat_stream", lambda system, user, used: iter(["Use make restart [1]"]))
+    assert "".join(rag.answer_stream([source()], "How do I restart?")) == "Use make restart [1]"
+
+
+def test_the_check_is_short_and_counted_in_tokens_and_cost(monkeypatch):
+    reply = {"choices": [{"message": {"content": "NO"}}], "usage": {"prompt_tokens": 2000, "completion_tokens": 2}}
+    sent = []
+    monkeypatch.setattr(rag, "_post", lambda path, body: sent.append(body) or reply)
+    used = Counter()
+    assert "".join(rag.answer_stream([source()], "Who owns billing?", used)) == rag.NOT_FOUND
+    assert used == {"calls": 1, "reported": 1, "input": 2000, "output": 2}
+    assert sent[0]["max_tokens"] <= 5  # else a small model may write a whole answer here, and then again
+
+
+def test_rewriting_a_follow_up_counts_its_tokens(monkeypatch):
+    reply = {"choices": [{"message": {"content": "How do I restart it?"}}], "usage": {"prompt_tokens": 80, "completion_tokens": 7}}
+    monkeypatch.setattr(rag, "_post", lambda path, body: reply)
+    used = Counter()
+    assert rag.rewrite("and restart?", [{"question": "q", "answer": "a"}], used) == "How do I restart it?"
+    assert used == {"calls": 1, "reported": 1, "input": 80, "output": 7}
+
+
+def test_tokens_and_cost_are_unknown_rather_than_zero_when_not_reported(monkeypatch):
+    monkeypatch.setattr(rag, "PRICE_INPUT", 0.5)
+    monkeypatch.setattr(rag, "PRICE_OUTPUT", 2.0)
+    assert rag.tokens_and_cost(Counter(calls=1, reported=1, input=1_000_000, output=500_000)) == (1_000_000, 500_000, 1.5)
+    assert rag.tokens_and_cost(Counter(calls=2, reported=1, input=10, output=1)) == (None, None, None)
+    assert rag.tokens_and_cost(Counter()) == (0, 0, 0.0)  # nothing found, so the model was not called
+    monkeypatch.setattr(rag, "PRICE_OUTPUT", None)
+    assert rag.tokens_and_cost(Counter(calls=1, reported=1, input=10, output=1)) == (10, 1, None)
 
 
 def test_keywords_keep_only_word_characters():
@@ -154,3 +275,25 @@ def test_fit_keeps_best_sources_within_budget(monkeypatch):
 
 def test_cited_order_follows_the_text():
     assert rag.cited_order("First [3]. Then [1, 3]. Also [Source 2].") == [3, 1, 2]
+
+
+def test_titan_embeddings_use_bedrocks_own_address_one_text_at_a_time(monkeypatch):
+    calls = []
+
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"embedding": [float(len(calls)), 0.0], "inputTextTokenCount": 3}
+
+    def fake_post(url, json, headers, timeout):
+        calls.append((url, json))
+        return Reply()
+
+    monkeypatch.setattr(rag.httpx, "post", fake_post)
+    monkeypatch.setattr(rag, "LLM_BASE_URL", "https://bedrock-runtime.ap-south-1.amazonaws.com/openai/v1")
+    monkeypatch.setattr(rag, "EMBED_MODEL", "amazon.titan-embed-text-v2:0")
+    assert rag.embed(["first", "second"]) == [[1.0, 0.0], [2.0, 0.0]]
+    url = "https://bedrock-runtime.ap-south-1.amazonaws.com/model/amazon.titan-embed-text-v2:0/invoke"
+    assert calls == [(url, {"inputText": "first"}), (url, {"inputText": "second"})]

@@ -1,0 +1,13 @@
+# The production version on your own computer, free: scripts/deploy-local.sh starts it at http://localhost:8080.
+# Added on top of docker-compose.prod.yml. Its own name keeps its database apart from the development one.
+name: kt-local
+services:
+  api:
+    environment:
+      WEB_ORIGIN: http://localhost:8080
+      COOKIE_SECURE: "0"  # plain http, and only this computer can open it
+  caddy:
+    ports: !override
+      - "127.0.0.1:8080:80"
+    environment:
+      DOMAIN: ":80"

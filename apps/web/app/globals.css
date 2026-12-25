@@ -898,6 +898,32 @@ td {
   font-variant-numeric: tabular-nums;
 }
 
+.numbers {
+  overflow-x: auto;
+}
+.numbers table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.numbers th,
+.numbers td {
+  padding: 0.4rem 1.25rem 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.numbers th:first-child {
+  text-align: left;
+}
+.numbers thead th {
+  color: var(--muted);
+  font-weight: normal;
+}
+.numbers + p {
+  margin-top: 0.6rem;
+  color: var(--muted);
+}
+
 /* ---------- council fixes: document removal, unknown citations ---------- */
 
 .docs li {
